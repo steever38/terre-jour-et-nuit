@@ -54,9 +54,11 @@ const CIEL=(()=>{
   // phrase sous le nom du lieu
   function say(ms,hm){ if(sel){ const h=hits.find(h=>h.n===sel)||(o=>o&&{o,n:o.n})(obj.find(o=>o.n===sel)); if(h){ let t=(h.o.c===1?'Constellation : '+h.n:h.n)+', '+dir(h.o.az)+', à '+Math.round(h.o.al)+'° de haut'; if(h.o.b&&h.o.b!=='ISS')try{const r=A.SearchRiseSet(h.o.b,obs,-1,A.MakeTime(new Date(ms)),1.2);if(r)t+=', se couche à '+hm(r.date);}catch(e){} return t; } }
     if(sunAl>-1)return 'Il fait jour. Avancez l’heure pour voir les étoiles.'; return list?'À voir : '+list:'Aucune planète visible à cette heure.'; }
-  function open(c,stars,ms){ obs=new A.Observer(c.la,c.lo,0);vo=c.v;on=true;sel=null;fov=78;al=32;cv.hidden=false; if(!ST&&stars)ST=stars.map(s=>({v:uv(s[0]/100,s[1]/100),m:s[2]/10,c:col(s[3])})).sort((a,b)=>a.m-b.m);
+  // prochain moment, dans les 24 h, où l'astre est bien visible de nuit
+  function when(c,b,ms){ const o=new A.Observer(c.la,c.lo,0); for(let i=0;i<=144;i++){ const T=A.MakeTime(new Date(ms+i*6e5)),h=k=>{const e=A.Equator(k,T,o,true,true);return A.Horizon(T,o,e.ra,e.dec,'normal').altitude;}; if(h('Sun')<-7&&h(b)>8)return ms+i*6e5; } return 0; }
+  function open(c,stars,ms,look){ obs=new A.Observer(c.la,c.lo,0);vo=c.v;on=true;sel=null;fov=78;al=32;cv.hidden=false; if(!ST&&stars)ST=stars.map(s=>({v:uv(s[0]/100,s[1]/100),m:s[2]/10,c:col(s[3])})).sort((a,b)=>a.m-b.m);
     ask||=fetch('ciel.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{data={l:d.l.map(l=>{const o=[];for(let i=0;i<l.length;i+=2)o.push(uv(l[i]/100,l[i+1]/100));return o;}),c:d.c.map(a=>({n:a[0],v:uv(a[1]/100,a[2]/100),k:a[3]})),e:d.e.map(a=>({n:a[0],v:uv(a[1]/100,a[2]/100),m:a[3]/10}))};dirty=true;}).catch(()=>{ask=null;});
-    size(); const b=bodies(ms).filter(o=>o.b!=='Sun'&&o.b!=='ISS'&&o.al>8).sort((p,q)=>(p.b==='Moon'?-4:p.m)-(q.b==='Moon'?-4:q.m))[0]; az=b?b.az:c.la<0?0:180; if(b)al=Math.min(55,Math.max(26,b.al*.8)); }
+    size(); const all=bodies(ms),b=look&&all.find(o=>o.n===look)||all.filter(o=>o.b!=='Sun'&&o.b!=='ISS'&&o.al>8).sort((p,q)=>(p.b==='Moon'?-4:p.m)-(q.b==='Moon'?-4:q.m))[0]; az=b?b.az:c.la<0?0:180; if(b)al=Math.min(55,Math.max(26,b.al*.8)); if(look)sel=look; }
   function close(){ on=false;cv.hidden=true; }
   // gestes
   const pts=new Map(); let g0=0,mv=0,t0=0; const body=document.body,two=()=>{const [a,b]=[...pts.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])||1;};
@@ -66,5 +68,5 @@ const CIEL=(()=>{
   cv.addEventListener('wheel',e=>{e.preventDefault();fov=Math.min(110,Math.max(18,fov*Math.exp(Math.max(-120,Math.min(120,e.deltaY))*.0015)));dirty=true;},{passive:false});
   cv.addEventListener('keydown',e=>{const k={ArrowLeft:[-6,0],ArrowRight:[6,0],ArrowUp:[0,5],ArrowDown:[0,-5]}[e.key];if(!k)return;az=(az+k[0]+360)%360;al=Math.min(88,Math.max(8,al+k[1]));dirty=true;e.preventDefault();});
   addEventListener('resize',()=>{if(on)size();});
-  return {open,close,draw,say,get on(){return on},get dirty(){return dirty},get sel(){return sel},get list(){return list},get view(){return {az,al,fov,obj,sunAl}}};
+  return {open,close,draw,say,when,get on(){return on},get dirty(){return dirty},get sel(){return sel},get list(){return list},get view(){return {az,al,fov,obj,sunAl}}};
 })();
