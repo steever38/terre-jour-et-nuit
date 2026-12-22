@@ -157,7 +157,7 @@ const VISITES=[
   {x:'Chaque couche de roche est une page d’histoire. Les plus anciennes, tout au fond, ont près de 2 milliards d’années.',sc:3,l:'gc',e:[[205,20,8.5],[232,16,6]]}]},
  {id:'ri',n:'La baie de Rio',t:'2026-06-21T15:00Z',c:[-22.95,-43.18,0.05],v:0,s:'ocean',o:{},b:[
   {x:'Rio de Janeiro, coincée entre l’océan et la montagne. Le Pain de Sucre, 396 m, garde l’entrée de la baie de Guanabara.',sc:3,l:'ri',e:[[92,22,8],[114,15,4.6]]},
-  {x:'Au sommet du Corcovado, à 710 m, se dresse le Christ Rédempteur : 30 m de haut, sans compter son socle.',sc:3,l:'ri',e:[[114,15,4.6],[84,16,5.2]],at:[-22.952,-43.195]}]},
+  {x:'Au sommet du Corcovado, à 710 m, se dresse le Christ Rédempteur : 30 m de haut, sans compter son socle.',sc:3,l:'ri',e:[[114,15,4.6],[48,7,.08]],at:[-22.95191,-43.21048]}]},
  {id:'lo',n:'À vous de jouer',c:[25,5,'far'],v:.4,s:'earth',o:{},b:[
   {x:'Vous pouvez y retourner quand vous voulez : touchez Lieux en 3D dans le menu.',r:3}]}
 ]}];
