@@ -50,7 +50,7 @@ const CIEL=(()=>{
     x.textAlign='center'; [['N',0],['NE',45],['E',90],['SE',135],['S',180],['SO',225],['O',270],['NO',315]].forEach(([t,a])=>{ const p=P(sph(a,-3.4)); if(inn(p)){x.font=(t.length<2?'600 17':'500 13')+'px Barlow,system-ui,sans-serif';x.fillStyle=t.length<2?'#fff':'#b8c0ce';x.fillText(t,p[0],p[1]);} }); x.textAlign='left';
     if(sel){ const h=hits.find(h=>h.n===sel); if(h){x.strokeStyle='#ffd08a';x.lineWidth=1.5;x.beginPath();x.arc(h.p[0],h.p[1],h.o.c===1?0:(h.o.r||4)+7,0,7);x.stroke();} }
     list=vis.filter(o=>o.b!=='Sun'&&o.al>4).sort((a,b)=>a.m-b.m).map(o=>o.b==='Moon'?'la Lune':o.b==='ISS'?'l’ISS':o.n).join(', '); }
-  function pickAt(X,Y){ let b=null,m=30; for(const h of hits){const d=Math.hypot(h.p[0]-X,h.p[1]-Y)-(h.o.b?6:0);if(d<m){m=d;b=h;}} sel=b&&b.n!==sel?b.n:null; dirty=true; }
+  function pickAt(X,Y){ let b=null,m=30; for(const h of hits){const d=Math.hypot(h.p[0]-X,h.p[1]-Y)-(h.o.b?6:0);if(d<m){m=d;b=h;}} sel=b&&b.n!==sel?b.n:null; dirty=true; if(sel)BRUIT.jouer(sel==='ISS'?'iss':sel==='Lune'?'lune':'etoile'); }
   // phrase sous le nom du lieu
   function say(ms,hm){ if(sel){ const h=hits.find(h=>h.n===sel)||(o=>o&&{o,n:o.n})(obj.find(o=>o.n===sel)); if(h){ let t=(h.o.c===1?'Constellation : '+h.n:h.n)+', '+dir(h.o.az)+', à '+Math.round(h.o.al)+'° de haut'; if(h.o.b&&h.o.b!=='ISS')try{const r=A.SearchRiseSet(h.o.b,obs,-1,A.MakeTime(new Date(ms)),1.2);if(r)t+=', se couche à '+hm(r.date);}catch(e){} return t; } }
     if(sunAl>-1)return 'Il fait jour. Avancez l’heure pour voir les étoiles.'; return list?'À voir : '+list:'Aucune planète visible à cette heure.'; }

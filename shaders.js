@@ -117,7 +117,7 @@ void main(){
       vec3 li=lc*nl*night4+vec3(1.,.5,.17)*(h1*.55+h2*.35)*(night4*.5);
       S+=li*nt;
     }
-    vec3 L1,T1; atmo(rd,ta,t,L1,T1,j); col=S*T1+L1*mix(.08,1.,ec);
+    vec3 L1,T1; atmo(rd,ta,t,L1,T1,j); { float hz=mix(.42,1.,smoothstep(.03,.5,length(ro)-1.)); L1*=hz; T1=pow(T1,vec3(hz)); } col=S*T1+L1*mix(.08,1.,ec);
   }
   if(cov<1.){ vec3 bgc=bg; if(atm){ atmo(rd,ta,tb,L,T,j); bgc=bg*T+L; } col=mix(bgc,col,cov); }
   col=aces(col*.92);
