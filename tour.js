@@ -1,0 +1,85 @@
+// Visite guidée. Chaque étape : t date UTC, v heures simulées par seconde, s ambiance, o calques, b temps du récit.
+// Chaque temps : x texte, c caméra [lat, lon, altitude], a repères dessinés sur le globe :
+//   {n nom, c [lat, lon], r rayon en km}   cercle     {n nom, l [[lat, lon]…], f flèche}   tracé
+//   y texte lu si différent de x ; r rotation de caméra (degrés/s) ; sc simulation d'éclipse, q sa progression
+//   satellites : g groupes visibles (ordre de SATG), rg orbites tracées, bm signaux vers la ville
+// Après toute modification d'un texte, la voix (v/<étape>-<temps>.mp3 et voice.js) est à régénérer.
+const STORM=[[0,52,-47],[6,54,-44],[12,55,-43],[18,57,-35],[24,59,-28]];
+const stormAt=ms=>{const h=Math.max(0,Math.min(23.9,(ms-Date.UTC(2026,11,22))/36e5)),i=Math.floor(h/6),k=h/6-i,a=STORM[i],b=STORM[i+1];return [a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k];};
+const ECL=(()=>{let r=null;return ()=>r||(r=Array.from({length:40},(_,i)=>MOON.shadow(Date.UTC(2027,7,2,8,34)+i*5*6e4)).filter(Boolean));})();
+const TOUR=[
+ {n:'Bienvenue à bord',c:[18,10,'far'],v:.5,s:'earth',o:{aur:1},b:[
+  {x:'Voici la Terre telle qu’on la verrait depuis l’espace, avec le vrai Soleil, les vraies villes et la vraie météo.'},
+  {x:'Laissez-vous guider pendant quelques minutes. Vous pouvez mettre en pause, ou passer la visite, à tout moment.'}]},
+ {n:'Vous êtes ici',home:1,v:0,s:'river',o:{},b:[{x:'',y:'Commençons par chez vous. Regardez quelle heure il est, et si le Soleil est encore levé.'}]},
+ {n:'La nuit fait le tour du monde',c:[20,20,'far'],t:'2026-12-22T10:00Z',v:1.4,s:'earth',o:{},b:[
+  {x:'La Terre tourne sur elle-même, de l’ouest vers l’est. La limite entre le jour et la nuit balaie toute la planète en 24 heures.'},
+  {x:'À l’équateur, le sol file à près de 1 670 km/h. Personne ne le sent, car tout bouge avec lui.',a:[{n:'Équateur',l:Array.from({length:37},(_,i)=>[0,i*10-180])}]}]},
+ {n:'L’Europe allumée',t:'2026-12-22T20:30Z',c:[48,5,.72],v:0,s:'city',o:{},b:[
+  {x:'Londres et Paris, deux des plus grandes taches de lumière du continent. Les routes dessinent des étoiles autour d’elles.',a:[{n:'Londres',c:[51.5,-.12],r:75},{n:'Paris',c:[48.86,2.35],r:75}]},
+  {x:'La Belgique se repère d’un coup d’œil : elle est très peuplée, et ses autoroutes ont longtemps été éclairées toute la nuit.',a:[{n:'Belgique',c:[50.75,4.5],r:125}]},
+  {x:'En Italie, la plaine du Pô forme une longue traînée au pied des Alpes, de Turin à Venise en passant par Milan.',c:[46,9,.5],a:[{n:'Turin',c:[45.07,7.69],r:32},{n:'Milan',c:[45.46,9.19],r:48},{n:'Venise',c:[45.46,12.25],r:32}]}]},
+ {n:'Le Nil, un ruban de lumière',t:'2026-12-22T19:30Z',c:[27.5,31.5,.36],v:0,s:'river',o:{},b:[
+  {x:'Près de 95 % des Égyptiens vivent au bord du fleuve. Autour, le désert reste noir.',a:[{n:'Le Nil',l:[[24.09,32.9],[25,32.87],[25.7,32.64],[26.16,32.72],[26.05,32.2],[26.55,31.7],[27.18,31.18],[28.1,30.75],[29.07,31.1],[30.04,31.23]]}]},
+  {x:'Le Caire et son agglomération comptent plus de 20 millions d’habitants. Au nord, le delta s’ouvre en éventail.',c:[29.8,31.2,.24],a:[{n:'Le Caire',c:[30.04,31.24],r:32},{n:'Delta',c:[30.95,31.1],r:78}]},
+  {x:'Tout au sud, Assouan et son haut barrage, terminé en 1970, qui retient l’immense lac Nasser.',c:[25,32.3,.28],a:[{n:'Assouan',c:[24.05,32.89],r:30}]}]},
+ {n:'Une Corée dans le noir',t:'2026-12-22T14:00Z',c:[38,127.5,.27],v:0,s:'dark',o:{},b:[
+  {x:'Au Sud, Séoul et sa région rassemblent la moitié des habitants du pays.',a:[{n:'Séoul',c:[37.52,126.95],r:48}]},
+  {x:'La ligne tracée ici, c’est la zone démilitarisée : 4 km de large, et une frontière presque infranchissable depuis 1953.',a:[{n:'Zone démilitarisée',l:[[37.78,126.68],[37.95,126.72],[38.13,126.95],[38.3,127.2],[38.32,127.8],[38.36,128.1],[38.62,128.36]]}]},
+  {x:'Au Nord, presque tout s’éteint. Seule la capitale, Pyongyang, forme un point lumineux isolé.',a:[{n:'Pyongyang',c:[39.03,125.75],r:32}]}]},
+ {n:'La moitié de l’humanité',t:'2026-12-22T15:30Z',c:[21,99.4,2.8],v:0,s:'city',o:{},b:[
+  {x:'Dans ce cercle vit plus de la moitié de l’humanité : la Chine, l’Inde, l’Indonésie, le Japon et leurs voisins.',a:[{n:'Plus de 4 milliards d’habitants',c:[21.7,99.4],r:3300}]},
+  {x:'L’île de Java, à elle seule, compte plus de 150 millions d’habitants, plus que toute la Russie.',c:[-5,109,.7],a:[{n:'Java',l:[[-6.1,105.9],[-5.9,106.9],[-6.5,108.5],[-6.4,110.9],[-6.8,112.7],[-7.7,114.5],[-8.7,114.4],[-8.3,112.5],[-8.1,110.3],[-7.7,108.3],[-7.3,106.4],[-6.6,105.3],[-6.1,105.9]]}]}]},
+ {n:'Les grands vides',t:'2026-12-22T22:00Z',c:[22,9,2.2],v:0,s:'dark',o:{},b:[
+  {x:'Le Sahara couvre environ 9 millions de km², presque la taille des États-Unis. La nuit, il n’en reste qu’un trou noir.',a:[{n:'Sahara',l:[[31,-7],[34,0],[33,8],[30.5,15],[29.5,24],[28,31],[21,36],[17,32],[16,22],[15.5,12],[16.5,2],[17,-8],[18,-15.5],[24,-15],[28,-11],[31,-7]]}]},
+  {x:'Même silence au cœur du bassin du Congo, couvert par la deuxième forêt tropicale du monde.',c:[4,20,1.2],a:[{n:'Bassin du Congo',c:[-.5,22],r:650}]}]},
+ {n:'L’Amazonie, géante verte',t:'2026-12-22T16:00Z',c:[-5,-61,1.2],v:0,s:'river',o:{},b:[
+  {x:'La plus grande forêt tropicale du monde s’étend sur neuf pays ou territoires et abrite près de 400 milliards d’arbres.',a:[{n:'Amazonie',c:[-4.5,-62.5],r:1150}]},
+  {x:'Manaus, plus de 2 millions d’habitants en pleine forêt. On y arrive surtout en bateau ou en avion.',c:[-3,-58,.5],a:[{n:'Manaus',c:[-3.1,-60.02],r:55}]},
+  {x:'L’Amazone apporte à lui seul près d’un cinquième de toute l’eau douce que les fleuves versent dans les océans.',c:[-1.5,-52.5,.6],a:[{n:'L’Amazone',f:1,l:[[-3.1,-59.8],[-3.2,-58.4],[-2.5,-56.8],[-2.2,-55],[-1.6,-52.9],[-1.2,-51.7],[-.1,-50.5]]}]}]},
+ {n:'Les aurores polaires',t:'2026-12-23T01:00Z',c:[60,-18,1.1],v:0,s:'aurora',o:{aur:1},b:[
+  {x:'Des particules venues du Soleil font briller la haute atmosphère, en anneau autour des pôles magnétiques.'},
+  {x:'L’Islande est presque toujours sous cet anneau. Le vert vient de l’oxygène, à plus de 100 km d’altitude.',c:[62,-14,.8],a:[{n:'Islande',c:[64.95,-18.6],r:290}]}]},
+ {n:'Tempête sur l’Atlantique',t:'2026-12-22T03:00Z',c:[51,-40,1],v:.8,s:'storm',o:{wind:1},b:[
+  {x:'Le 22 décembre, une dépression traverse l’océan. Suivez son centre : l’air tourne autour dans le sens inverse des aiguilles d’une montre.',a:[{n:'Dépression',c:stormAt,r:560}]},
+  {x:'Autour d’elle, les prévisions donnent des vents à plus de 110 km/h. Dans l’hémisphère Sud, elle tournerait dans l’autre sens.',a:[{n:'Dépression',c:stormAt,r:560}]}]},
+ {n:'Le Gulf Stream',t:'2026-12-22T16:00Z',c:[34,-71,.95],v:0,s:'ocean',o:{cur:1,bg:2},b:[
+  {x:'Ce courant chaud sort du détroit de Floride et longe la côte américaine, par endroits à près de 9 km/h.',a:[{n:'Floride',c:[26,-79.8],r:130},{n:'Gulf Stream',f:1,l:[[27,-79.7],[30,-79.9],[32.5,-77.8],[35,-75],[37,-71.5],[38.2,-67.5],[39,-62.5]]}]},
+  {x:'Il transporte plus d’eau que tous les fleuves du monde réunis, et contribue à la douceur des hivers en Europe de l’Ouest.',c:[45,-42,1.15],a:[{n:'Vers l’Europe',f:1,l:[[38.2,-67.5],[39.3,-60],[41,-52],[44,-44],[48,-36],[51,-26],[54,-15]]}]}]},
+ {n:'Le soleil de minuit',t:'2026-12-22T00:00Z',c:[-74,40,1.7],v:1.6,s:'ice',o:{},b:[
+  {x:'En décembre, le Soleil tourne autour de l’Antarctique sans jamais se coucher. Au même moment, l’Arctique vit la nuit polaire.',a:[{n:'Pôle Sud',c:[-89.9,0],r:170}]},
+  {x:'À la station Vostok, on a mesuré −89,2 °C en juillet 1983 : le record de froid au sol.',c:[-76,95,.9],a:[{n:'Vostok',c:[-78.46,106.84],r:130}]}]},
+ {n:'Le point le plus isolé du monde',t:'2026-12-22T21:00Z',c:[-47,-123.4,2.2],v:0,s:'ocean',o:{},b:[
+  {x:'Le point Nemo, dans le Pacifique Sud. La terre la plus proche est à près de 2 700 km. Aucun autre point des océans n’en est aussi éloigné.',a:[{n:'',c:[-48.88,-123.39],r:2688},{n:'Point Nemo',c:[-48.88,-123.39],r:90}]},
+  {x:'Les humains les plus proches sont souvent les astronautes de l’ISS, qui passent 420 km au-dessus. On y fait aussi retomber de vieux engins spatiaux.',a:[{n:'Point Nemo',c:[-48.88,-123.39],r:90}]}]},
+ {n:'Le trafic aérien',t:'2026-12-22T22:00Z',c:[47,-32,1.7],v:0,s:'planes',o:{planes:1},b:[
+  {x:'Des avions simulés sur de vraies lignes. Au-dessus de l’Atlantique Nord, plus d’un millier d’avions passent chaque jour.',a:[{n:'New York',c:[40.7,-73.9],r:170},{n:'Londres',c:[51.5,-.12],r:170}]},
+  {x:'Pourquoi cette courbe vers le nord ? Sur un globe, c’est le chemin le plus court entre deux villes.',a:[{n:'5 570 km',l:Array.from({length:25},(_,i)=>{const R=Math.PI/180,p=(a,o)=>[Math.cos(a*R)*Math.cos(o*R),Math.cos(a*R)*Math.sin(o*R),Math.sin(a*R)],a=p(40.7,-73.9),b=p(51.5,-.12),w=Math.acos(a[0]*b[0]+a[1]*b[1]+a[2]*b[2]),f=i/24,v=a.map((q,k)=>(q*Math.sin((1-f)*w)+b[k]*Math.sin(f*w))/Math.sin(w));return [Math.asin(v[2])/R,Math.atan2(v[1],v[0])/R];})}]}]},
+ {n:'À bord de la Station spatiale',t:'2026-12-24T02:21Z',c:'iss',v:.1,s:'radio',o:{iss:1},b:[
+  {x:'À 28 000 km/h, l’ISS fait le tour de la Terre en une heure et demie, à 420 km d’altitude.'},
+  {x:'Ses occupants voient 16 levers de Soleil par jour. Ici, elle suit sa vraie trajectoire du 24 décembre au-dessus de l’Europe.'}]},
+ {n:'Des milliers de satellites',t:'2026-12-22T12:00Z',c:[28,5,'far'],v:.045,s:'sats',o:{sats:1},b:[
+  {x:'Chaque point blanc est un vrai satellite Starlink, à sa vraie place. Il y en a plus de 11 000, à environ 500 km au-dessus de nos têtes.',g:[0,0,1,0,0,0],rg:[2],r:3},
+  {x:'Ils font le tour de la Terre en une heure et demie. En violet, les satellites météo et les télescopes, dont Hubble.',c:[12,60,1.9],g:[0,0,1,0,1,1],r:3}]},
+ {n:'Comment le GPS vous trouve',t:'2026-12-22T14:00Z',v:.12,s:'radio',o:{sats:1},b:[
+  {x:'Bien plus haut, à plus de 20 000 km, tournent les satellites GPS américains, en jaune, et Galileo, l’européen, en bleu.',c:['home',38,17],g:[1,1,0,0,0,0],rg:[0,1]},
+  {x:'Votre téléphone écoute au moins quatre d’entre eux. En mesurant le temps de trajet de chaque signal, il calcule votre position à quelques mètres près.',c:['home',38,13],g:[1,1,0,0,0,0],bm:1}]},
+ {n:'L’anneau des immobiles',t:'2026-12-22T12:00Z',v:.5,s:'sats',o:{sats:1},b:[
+  {x:'À 36 000 km, les satellites géostationnaires tournent exactement au rythme de la Terre. Vus du sol, ils ne bougent jamais.',c:[24,20,19,-1.0],g:[0,0,0,1,0,0],rg:[3],r:-7.5},
+  {x:'C’est pour cela qu’une parabole reste pointée vers le même coin du ciel. Et voici tout ce petit monde réuni.',g:[1,1,1,1,1,1],r:-7.5}]},
+ {n:'Le Soleil, notre étoile',t:'2026-12-22T17:00Z',c:'sun',v:.5,s:'earth',o:{},b:[
+  {x:'Derrière la Terre, voici le Soleil. Sa lumière met un peu plus de 8 minutes à nous parvenir.'},
+  {x:'On pourrait y loger plus d’un million de Terres. C’est lui qui fait les jours, les saisons, les vents et les courants.'}]},
+ {n:'La Lune, notre voisine',t:'2026-12-26T18:00Z',c:'moon',v:.8,s:'moon',o:{},b:[
+  {x:'Elle est ici à sa vraie place, à 384 000 km en moyenne, mais dessinée quatre fois plus grosse.'},
+  {x:'C’est surtout elle qui soulève les marées. Et elle s’éloigne de nous d’environ 3,8 cm par an.'}]},
+ {n:'Éclipse totale du 2 août 2027',t:'2027-08-02T08:44Z',v:0,s:'eclipse',o:{},b:[
+  {x:'Une éclipse totale, c’est un alignement parfait. La Lune passe devant le Soleil, et son ombre vient toucher la Terre.',sc:1,q:[.62,.07]},
+  {x:'Le Soleil est environ 400 fois plus large que la Lune, mais aussi 400 fois plus loin. Vus d’ici, ils ont donc la même taille.',sc:1,q:[.07,-.12]},
+  {x:'Le 2 août 2027, cette ombre passera sur le sud de l’Espagne et le nord du Maroc, puis filera vers l’Égypte.',t:'2027-08-02T08:44Z',c:[32,14,1.5],w:[8.75,10],a:[{n:'Trajet de l’ombre',f:1,l:ECL},{n:'Louxor',c:[25.69,32.64],r:90}]},
+  {x:'À Louxor, la Lune grignotera le Soleil pendant plus d’une heure. Puis, un dernier éclat, et la nuit tombera en plein jour.',sc:2,q:[[0,-72],[.45,-22],[.75,-6],[.93,-3.35],[1,-3.1]]},
+  {x:'Pendant plus de 6 minutes, on verra la couronne du Soleil. Ne regardez jamais une éclipse sans lunettes adaptées, sauf pendant ces minutes de totalité.',sc:2,q:[[0,-3.1],[.12,-2.4],[.7,2.6],[.8,3.2],[.88,4.2],[1,14]]}]},
+ {n:'À vous de jouer',c:[25,5,'far'],v:.4,s:'earth',o:{aur:1,bolts:1},b:[
+  {x:'Glissez pour tourner, pincez pour zoomer, touchez un lieu pour son heure locale. La barre du bas fait avancer le temps.'},
+  {x:'Les vents, les courants, les satellites et la Lune vous attendent dans les boutons à droite. Bon voyage.'}]},
+];
