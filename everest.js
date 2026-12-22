@@ -1,0 +1,50 @@
+// L'Everest en 3D : altitudes réelles (Terrain Tiles) et image Sentinel-2 du 29 octobre 2020, sans exagération du relief.
+const EVEREST=(()=>{
+  const LA=[27.80,28.16],LO=[86.72,87.13],SX=40.25,SY=39.93,G=640,M=512,R=Math.PI/180; // étendue en km
+  const VS=`#version 300 es
+precision highp float; precision highp sampler2D; uniform sampler2D h; uniform mat4 m; uniform vec2 S; out vec3 p; out vec2 uv;
+void main(){ int n=${M}; ivec2 i=ivec2(gl_VertexID%n,gl_VertexID/n); uv=vec2(i)/float(n-1); vec2 g=uv*float(${G-1}); ivec2 a=ivec2(g),b=min(a+1,ivec2(${G-1})); vec2 f=g-vec2(a);
+  float z=mix(mix(texelFetch(h,a,0).r,texelFetch(h,ivec2(b.x,a.y),0).r,f.x),mix(texelFetch(h,ivec2(a.x,b.y),0).r,texelFetch(h,b,0).r,f.x),f.y); p=vec3((uv.x-.5)*S.x,(.5-uv.y)*S.y,z); gl_Position=m*vec4(p,1.); }`;
+  const FS=`#version 300 es
+precision highp float; in vec3 p; in vec2 uv; out vec4 o; uniform sampler2D c,n; uniform vec3 e,L,c0; uniform float far;
+vec3 sky(vec3 d){ return mix(vec3(.62,.75,.90),vec3(.10,.24,.52),pow(clamp(d.z*1.5+.12,0.,1.),.6)); }
+void main(){ vec4 q=texture(n,uv); vec3 N=normalize(q.xyz*2.-1.); vec3 a=pow(texture(c,uv).rgb,vec3(2.)); float d=max(dot(N,L),0.)*q.a; float sn=smoothstep(.25,.6,min(a.r,a.b));
+  vec3 k=a*(vec3(1.,.93,.82)*d*1.65+vec3(.42,.56,.85)*(.34+.22*N.z)); vec3 v=p-e; float l=length(v); v/=l; k+=sn*pow(max(dot(reflect(-L,N),-v),0.),12.)*d*.25;
+  float fog=1.-exp(-l*.006); fog=max(fog,smoothstep(far*.72,far,length(p.xy-c0.xy))); vec3 s=sky(vec3(v.xy,max(v.z,0.))); s=s*s*1.15; k=mix(k,s,fog); k=k/(k*.55+.62); o=vec4(pow(k,vec3(1./2.1)),1.); }`;
+  const VK=`#version 300 es
+out vec2 q; void main(){ vec2 a=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); q=a*2.-1.; gl_Position=vec4(q,1.,1.); }`;
+  const FK=`#version 300 es
+precision highp float; in vec2 q; out vec4 o; uniform vec3 X,Y,F;
+void main(){ vec3 d=normalize(F+X*q.x+Y*q.y); vec3 s=mix(vec3(.62,.75,.90),vec3(.10,.24,.52),pow(clamp(max(d.z,0.)*1.5+.12,0.,1.),.6)); s=s*s*1.15; s=s/(s*.55+.62); o=vec4(pow(s,vec3(1./2.1)),1.); }`;
+  const PK=[['Everest','8 849 m',27.9881,86.925,1],['Lhotse','8 516 m',27.9617,86.9331],['Nuptse','7 861 m',27.9664,86.89],['Makalu','8 485 m',27.8897,87.0883],['Changtse','7 583 m',28.0247,86.9142],['Pumori','7 161 m',28.0147,86.8281],['Ama Dablam','6 812 m',27.8611,86.8614]];
+  let gl,P,K,H,tH,tC,tN,vao,ib,F=null,load=null,ok=false,cam={az:200,el:14,r:15,x:0,y:0,z:8},ofs=0;
+  const xy=(la,lo)=>[((lo-LO[0])/(LO[1]-LO[0])-.5)*SX,(.5-(LA[1]-la)/(LA[1]-LA[0]))*SY], hAt=(x,y)=>{const i=Math.min(G-1,Math.max(0,(x/SX+.5)*(G-1))),j=Math.min(G-1,Math.max(0,(.5-y/SY)*(G-1)));return H[(j|0)*G+(i|0)];};
+  const img=u=>new Promise((y,n)=>{const i=new Image();i.onload=()=>y(i);i.onerror=n;i.src=u;});
+  const LG=(()=>{const a=132*R,e=33*R;return [Math.sin(a)*Math.cos(e),Math.cos(a)*Math.cos(e),Math.sin(e)];})();
+  function init(g,prog){ if(load)return load; gl=g; return load=Promise.all([img('p/everest-h.png'),img('p/everest.jpg')]).then(([a,b])=>{ const c=document.createElement('canvas');c.width=c.height=G;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(a,0,0);const d=x.getImageData(0,0,G,G).data; H=new Float32Array(G*G);for(let i=0;i<G*G;i++)H[i]=(d[i*4]*256+d[i*4+1])/4000;
+      // pentes et ombres portées
+      const n=new Uint8Array(G*G*4),dx=SX/(G-1),dy=SY/(G-1); for(let j=0;j<G;j++)for(let i=0;i<G;i++){ const k=j*G+i,l=H[k-(i>0?1:0)],r=H[k+(i<G-1?1:0)],u=H[k-(j>0?G:0)],v=H[k+(j<G-1?G:0)],a=(l-r)/(2*dx),e=(v-u)/(2*dy),q=Math.hypot(a,e,1); let s=1; const h=Math.hypot(LG[0],LG[1]),t=LG[2]/h; for(let w=1;w<70;w++){const X=i+LG[0]/h*w*1.6,Y=j-LG[1]/h*w*1.6;if(X<0||Y<0||X>=G||Y>=G)break;const g=(H[(Y|0)*G+(X|0)]-H[k])-w*1.6*dx*t;if(g>.012)s=Math.min(s,Math.max(0,1-(g-.012)*14));if(!s)break;} n.set([(a/q*.5+.5)*255,(e/q*.5+.5)*255,(1/q*.5+.5)*255,s*255],k*4); }
+      const T=(f)=>{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D_ARRAY,null);gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);f();return t;},P1=(a,b)=>{gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,a);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,b);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);};
+      tH=T(()=>{gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,G,G,0,gl.RED,gl.FLOAT,H);P1(gl.NEAREST,gl.NEAREST);}); tN=T(()=>{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,G,G,0,gl.RGBA,gl.UNSIGNED_BYTE,n);gl.generateMipmap(gl.TEXTURE_2D);P1(gl.LINEAR_MIPMAP_LINEAR,gl.LINEAR);});
+      tC=T(()=>{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,b);gl.generateMipmap(gl.TEXTURE_2D);P1(gl.LINEAR_MIPMAP_LINEAR,gl.LINEAR);const e=gl.getExtension('EXT_texture_filter_anisotropic');if(e)gl.texParameterf(gl.TEXTURE_2D,e.TEXTURE_MAX_ANISOTROPY_EXT,8);});
+      P=prog(VS,FS);K=prog(VK,FK); const I=new Uint32Array((M-1)*(M-1)*6);let q=0;for(let j=0;j<M-1;j++)for(let i=0;i<M-1;i++){const k=j*M+i;I[q++]=k;I[q++]=k+M;I[q++]=k+1;I[q++]=k+1;I[q++]=k+M;I[q++]=k+M+1;} vao=gl.createVertexArray();gl.bindVertexArray(vao);ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,I,gl.STATIC_DRAW);gl.bindVertexArray(null); ok=true; }).catch(e=>{load=null;throw e;}); }
+  function fbo(w,h){ if(F&&F.w===w&&F.h===h)return; if(F){gl.deleteFramebuffer(F.f);gl.deleteFramebuffer(F.r);gl.deleteRenderbuffer(F.c);gl.deleteRenderbuffer(F.d);gl.deleteTexture(F.t);} const s=Math.min(4,gl.getParameter(gl.MAX_SAMPLES)); F={w,h,f:gl.createFramebuffer(),r:gl.createFramebuffer(),c:gl.createRenderbuffer(),d:gl.createRenderbuffer(),t:gl.createTexture()};
+    gl.bindFramebuffer(gl.FRAMEBUFFER,F.f);for(const [b,k,a] of [[F.c,gl.RGBA8,gl.COLOR_ATTACHMENT0],[F.d,gl.DEPTH_COMPONENT24,gl.DEPTH_ATTACHMENT]]){gl.bindRenderbuffer(gl.RENDERBUFFER,b);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,s,k,w,h);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,a,gl.RENDERBUFFER,b);}
+    gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,F.t);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w,h);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.bindFramebuffer(gl.FRAMEBUFFER,F.r);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,F.t,0); }
+  let V=null;
+  // vue : az d'où l'on regarde (0 = nord), el hauteur, r distance en km, [x,y,z] point visé ; haut : part de l'écran cachée en bas
+  function view(W,Ht,free){ const a=(cam.az+ofs)*R,e=cam.el*R,E=[cam.x+Math.sin(a)*Math.cos(e)*cam.r,cam.y+Math.cos(a)*Math.cos(e)*cam.r,cam.z+Math.sin(e)*cam.r]; E[2]=Math.max(E[2],hAt(E[0],E[1])+.35);
+    let f=[cam.x-E[0],cam.y-E[1],cam.z-E[2]],l=Math.hypot(...f);f=f.map(v=>v/l); const X=[f[1],-f[0],0],xl=Math.hypot(...X);X[0]/=xl;X[1]/=xl; const U=[X[1]*f[2]-X[2]*f[1],X[2]*f[0]-X[0]*f[2],X[0]*f[1]-X[1]*f[0]],fo=Math.max(W*1.25,Math.min(W,free)*1.25)*Math.min(1,1),cy=free*.52; V={E,f,X,U,fo,cx:W/2,cy,W,Ht}; }
+  const pr=p=>{const v=p.map((a,i)=>a-V.E[i]),z=v[0]*V.f[0]+v[1]*V.f[1]+v[2]*V.f[2];return z<.1?null:[V.cx+(v[0]*V.X[0]+v[1]*V.X[1])/z*V.fo,V.cy-(v[0]*V.U[0]+v[1]*V.U[1]+v[2]*V.U[2])/z*V.fo,z];};
+  function draw(al,W,Ht,free,out){ if(!ok)return; const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight; view(W,Ht,free); fbo(w,h); const {E,f,X,U,fo,cx,cy}=V,n=.1,z=90,sx=2*fo/W,sy=2*fo/Ht,ox=2*cx/W-1,oy=1-2*cy/Ht,A=(z+n)/(z-n),B=-2*z*n/(z-n),dt=v=>-(v[0]*E[0]+v[1]*E[1]+v[2]*E[2]);
+    const r0=[...X.map((v,i)=>v*sx+f[i]*ox),dt(X)*sx+dt(f)*ox],r1=[...U.map((v,i)=>v*sy+f[i]*oy),dt(U)*sy+dt(f)*oy],r2=[...f.map(v=>v*A),dt(f)*A+B],r3=[...f,dt(f)],m=new Float32Array(16);for(let i=0;i<4;i++){m[i*4]=r0[i];m[i*4+1]=r1[i];m[i*4+2]=r2[i];m[i*4+3]=r3[i];}
+    gl.bindFramebuffer(gl.FRAMEBUFFER,F.f);gl.viewport(0,0,w,h);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.bindVertexArray(vao);gl.useProgram(K.p);gl.uniform3fv(K.u.X,X.map(v=>v/sx));gl.uniform3fv(K.u.Y,U.map(v=>v/sy));gl.uniform3fv(K.u.F,f.map((v,i)=>v-X[i]*ox/sx-U[i]*oy/sy));gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.enable(gl.DEPTH_TEST);gl.useProgram(P.p);const u=P.u;gl.uniformMatrix4fv(u.m,false,m);gl.uniform2f(u.S,SX,SY);gl.uniform3fv(u.e,E);gl.uniform3fv(u.L,LG);gl.uniform3f(u.c0,0,0,0);gl.uniform1f(u.far,19.5);[[u.h,tH,11],[u.c,tC,12],[u.n,tN,13]].forEach(([l,t,i])=>{gl.uniform1i(l,i);gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D_ARRAY,null);gl.bindTexture(gl.TEXTURE_2D,t);});
+    gl.drawElements(gl.TRIANGLES,(M-1)*(M-1)*6,gl.UNSIGNED_INT,0);gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,F.f);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,F.r);gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.bindFramebuffer(gl.FRAMEBUFFER,null); out(F.t,al); }
+  const seen=p=>{for(let i=1;i<60;i++){const t=i/60,q=p.map((a,k)=>a+(V.E[k]-a)*t);if(hAt(q[0],q[1])>q[2]+.03)return false;}return true;};
+  function labels(x,al){ if(!ok||!V)return; const B=[]; x.textBaseline='middle';x.lineJoin='round';x.textAlign='center'; for(const [n,m,la,lo,big] of PK){ const [a,b]=xy(la,lo); let t=-1,g=null; for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++){const X=a+i*SX/G,Y=b+j*SY/G,z=hAt(X,Y);if(z>t){t=z;g=[X,Y,z+.05];}} const p=pr(g); if(!p||p[0]<30||p[0]>V.W-30||p[1]<96||!seen(g))continue; const y=p[1]-(big?34:26),f=(big?'600 18px':'500 14px')+' Barlow,system-ui,sans-serif'; x.font=f; const w=Math.max(x.measureText(n).width,46)/2+4,q=[p[0]-w,y-22,p[0]+w,y+14]; if(B.some(c=>q[0]<c[2]&&q[2]>c[0]&&q[1]<c[3]&&q[3]>c[1]))continue; B.push(q);
+      x.globalAlpha=al;x.strokeStyle=big?'#ffd08a':'#fffc';x.lineWidth=1.5;x.beginPath();x.moveTo(p[0],y+13);x.lineTo(p[0],p[1]-2);x.stroke();x.strokeStyle='#0009';x.lineWidth=4;x.fillStyle=big?'#ffd08a':'#fff';x.strokeText(n,p[0],y-10);x.fillText(n,p[0],y-10);x.font='500 13px Barlow,system-ui,sans-serif';x.strokeText(m,p[0],y+5);x.fillStyle='#fff';x.fillText(m,p[0],y+5); } x.globalAlpha=1;x.textAlign='start'; }
+  return {init,draw,labels,xy,cam,turn:d=>{ofs+=d},reset(){ofs=0},get ok(){return ok},hAt};
+})();

@@ -4,7 +4,7 @@ precision highp float; precision highp sampler2DArray;
 out vec4 o;
 uniform vec3 ro, cR, cU, cF, sun; uniform vec2 ctr; uniform float foc, moonOn, night4;
 uniform sampler2D tDay, tNight, tRel, tIdx;
-uniform sampler2DArray aDay, aNight;
+uniform sampler2DArray aDay, aNight, aHD, aNR; uniform sampler2D i2, i3;
 uniform sampler2D tM0,tM1,tSea; uniform int bgm; uniform float mxm,veil,gmst; uniform vec3 ramp[8];
 uniform sampler2D tMoon; uniform vec3 mp,mR,mU,mF; uniform float mL;
 const float PI=3.14159265, H=.0026, HM=.0007, RA=1.022;
@@ -63,6 +63,9 @@ vec4 moon(vec3 rd,float px){ vec3 oc=ro-mp; float b=dot(oc,rd),r=MR*MK; if(b>0.)
   return vec4(c*1.15+t*.006*vec3(.8,1.,1.3)+halo,a); }
 // part du Soleil cachée par la Lune, vue du point P
 float ecl(vec3 P){ vec3 ds=normalize(sun*23480.-P),v=mp-P; float dm=length(v),s=length(ds-v/dm),rs=.00465,rm=MR/dm; if(s>rs+rm)return 1.; float k=clamp((rs+rm-s)/(2.*min(rs,rm)),0.,1.); return 1.-(k*k*(3.-2.*k))*min(1.,rm*rm/(rs*rs))*.997; }
+// image fine : mêle couleur et pentes du niveau donné
+void fine(sampler2D ix,vec2 n,vec2 uv,float den,inout vec3 alb,inout vec4 nr){ float w=1.-smoothstep(1.15,1.9,den); if(w<=0.)return; vec2 g=uv*n; ivec2 t=min(ivec2(g),ivec2(n)-1); vec4 k=texelFetch(ix,t,0); if(k.g<=0.)return;
+  vec3 tu=vec3(((g-vec2(t))*1008.+8.)/1024.,floor(k.r*255.+.5)); w*=k.g; alb=mix(alb,textureLod(aHD,tu,0.).rgb,w); nr=mix(nr,vec4(textureLod(aNR,tu,0.).rgb,1.),w); }
 void main(){
   vec2 q=(gl_FragCoord.xy-ctr)/foc; vec3 rd=normalize(cF+cR*q.x+cU*q.y);
   float b=dot(ro,rd), cc=dot(ro,ro), d2=cc-b*b, dm=sqrt(max(d2,0.));
@@ -91,9 +94,11 @@ void main(){
       if(ix.g>0.){ vec3 tu=vec3(((g-vec2(ti))*1008.+8.)/1024.,floor(ix.r*255.+.5)); w*=ix.g;
         alb=mix(alb,textureLod(aDay,tu,0.).rgb,w); nl=mix(nl,textureLod(aNight,tu,0.).r,w); }
     }
+    vec4 nr=vec4(0); fine(i2,vec2(64.,32.),uv,den*4.,alb,nr); fine(i3,vec2(128.,64.),uv,den*8.,alb,nr);
     alb=pow(alb,vec3(2.0)); nl=pow(nl,1.667);
     vec3 E=normalize(vec3(-P.y,P.x,1e-6)), No=cross(P,E);
     vec2 rn=(rel.rg*255.-128.)/127.; float wat=smoothstep(.3,.7,rel.b);
+    if(nr.a>0.){ vec3 h=nr.rgb/nr.a; rn=mix(rn,(h.rg*255.-128.)/127.,nr.a); wat=mix(wat,h.b,nr.a); }
     vec3 n=normalize(P+(E*rn.x+No*rn.y)*.85*(1.-wat));
     float ec=mu>-.05?ecl(P):1.; vec3 St=sunT(P*1.0001)*3.3*ec; float dif=max(dot(n,sun),0.)*smoothstep(-.03,.06,mu);
     // ciel diffus : crépuscule bleuté
