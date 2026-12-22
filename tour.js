@@ -3,7 +3,7 @@
 //   {n nom, c [lat, lon], r rayon en km}   cercle     {n nom, l [[lat, lon]…], f flèche}   tracé
 //   y texte lu si différent de x ; r rotation de caméra (degrés/s) ; sc simulation d'éclipse, q sa progression
 //   satellites : g groupes visibles (ordre de SATG), rg orbites tracées, bm signaux vers la ville
-//   e vue de l'Everest [d'où, hauteur, distance] du début à la fin, at lieu visé ; p planète suivie (vide : tout le système), top de haut, real vraies distances
+//   l lieu en 3D (lieux3d.js, 'ev' par défaut), e sa vue [d'où, hauteur, distance] du début à la fin, at lieu visé ; p planète suivie (vide : tout le système), top de haut, real vraies distances
 // Après toute modification d'un texte, la voix (v/<id>-<temps>.mp3 et voice.js) est à régénérer.
 const STORM=[[0,52,-47],[6,54,-44],[12,55,-43],[18,57,-35],[24,59,-28]];
 const stormAt=ms=>{const h=Math.max(0,Math.min(23.9,(ms-Date.UTC(2026,11,22))/36e5)),i=Math.floor(h/6),k=h/6-i,a=STORM[i],b=STORM[i+1];return [a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k];};
@@ -136,5 +136,29 @@ const VISITES=[
   {x:'Regardons-les tourner, en accéléré. Pendant que la Terre enchaîne les tours, Neptune semble presque immobile.',p:'',top:1,real:1,v:5800}]},
  {id:'po',n:'À vous de jouer',v:12,s:'earth',o:{},b:[
   {x:'À vous d’explorer. Touchez une planète pour ouvrir sa fiche, ou rapprochez-vous de la Terre pour rentrer à la maison.',p:''}]}
+]},
+{k:'lieux',n:'Les merveilles',S:[
+ {id:'li',n:'Merveilles de la Terre',c:[25,5,'far'],v:.4,s:'earth',o:{},b:[
+  {x:'Six paysages parmi les plus beaux du monde, reconstitués à partir de vraies images satellite.',r:3}]},
+ {id:'mb',n:'Le mont Blanc',t:'2026-06-21T10:00Z',c:[45.84,6.87,0.06],v:0,s:'ice',o:{},b:[
+  {x:'Le mont Blanc, le plus haut sommet des Alpes : 4 806 m. Sa calotte de neige change d’épaisseur, alors on le remesure tous les deux ans.',sc:3,l:'mb',e:[[322,8,15],[340,5,11.5]]},
+  {x:'En bas, la vallée de Chamonix. La mer de Glace, le plus grand glacier de France, a reculé de plus de 2 km depuis 1850.',sc:3,l:'mb',e:[[340,5,11.5],[374,18,10]],at:[45.88, 6.9]}]},
+ {id:'ce',n:'Le Cervin',t:'2026-06-21T08:00Z',c:[45.98,7.66,0.06],v:0,s:'ice',o:{},b:[
+  {x:'Le Cervin, 4 478 m, à la frontière entre la Suisse et l’Italie. Ses quatre faces regardent presque exactement les quatre points cardinaux.',sc:3,l:'ce',e:[[24,11,9.5],[48,9,7]]},
+  {x:'Il a été gravi pour la première fois le 14 juillet 1865. Quatre des sept alpinistes sont morts pendant la descente.',sc:3,l:'ce',e:[[48,9,7],[80,13,5.2]]}]},
+ {id:'fu',n:'Le mont Fuji',t:'2026-06-21T03:00Z',c:[35.36,138.73,0.08],v:0,s:'earth',o:{},b:[
+  {x:'Le mont Fuji, 3 776 m, la plus haute montagne du Japon. C’est un volcan actif, dont la dernière éruption date de 1707.',sc:3,l:'fu',e:[[300,7,19],[332,9,14.5]]},
+  {x:'Tokyo n’est qu’à une centaine de kilomètres. Par temps clair, on voit le Fuji depuis la ville.',sc:3,l:'fu',e:[[332,9,14.5],[358,17,12]]}]},
+ {id:'ki',n:'Le Kilimandjaro',t:'2026-06-21T09:00Z',c:[-3.07,37.36,0.1],v:0,s:'storm',o:{},b:[
+  {x:'Le Kilimandjaro, 5 895 m, le toit de l’Afrique. C’est un volcan endormi, posé seul au milieu de la savane.',sc:3,l:'ki',e:[[240,10,18],[208,13,13]]},
+  {x:'Au sommet, il reste un peu de glace, à seulement 3 degrés de l’équateur. Plus de 80 % a disparu depuis 1912.',sc:3,l:'ki',e:[[208,13,13],[176,24,8]]}]},
+ {id:'gc',n:'Le Grand Canyon',t:'2026-06-21T19:00Z',c:[36.1,-112.1,0.07],v:0,s:'dark',o:{},b:[
+  {x:'Le Grand Canyon, en Arizona : 446 km de long et plus de 1 800 m de profondeur, creusés par le fleuve Colorado en 5 à 6 millions d’années.',sc:3,l:'gc',e:[[176,30,14],[205,20,8.5]]},
+  {x:'Chaque couche de roche est une page d’histoire. Les plus anciennes, tout au fond, ont près de 2 milliards d’années.',sc:3,l:'gc',e:[[205,20,8.5],[232,16,6]]}]},
+ {id:'ri',n:'La baie de Rio',t:'2026-06-21T15:00Z',c:[-22.95,-43.18,0.05],v:0,s:'ocean',o:{},b:[
+  {x:'Rio de Janeiro, coincée entre l’océan et la montagne. Le Pain de Sucre, 396 m, garde l’entrée de la baie de Guanabara.',sc:3,l:'ri',e:[[92,22,8],[114,15,4.6]]},
+  {x:'Au sommet du Corcovado, à 710 m, se dresse le Christ Rédempteur : 30 m de haut, sans compter son socle.',sc:3,l:'ri',e:[[114,15,4.6],[84,16,5.2]],at:[-22.952,-43.195]}]},
+ {id:'lo',n:'À vous de jouer',c:[25,5,'far'],v:.4,s:'earth',o:{},b:[
+  {x:'Vous pouvez y retourner quand vous voulez : touchez Lieux en 3D dans le menu.',r:3}]}
 ]}];
 let TOUR=VISITES[0].S;
