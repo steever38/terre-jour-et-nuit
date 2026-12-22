@@ -414,7 +414,7 @@ function evEnd(){ evF=null; document.body.classList.remove('ev'); $('leg').hidde
 // vrai : rien n'a bougé, l'image affichée reste bonne
 function evTick(dt){ const e=evF,c=EVEREST.cam,m=1-Math.exp(-dt/130); if(!EVEREST.ok)return false; const a0=e.a; e.a=clamp(e.a+(e.to?1:-1)*dt/700,0,1); if(!e.to&&e.a===0){evEnd();return false;}
   let d=Math.abs(e.a-a0); for(const [k,g] of [['az','ga'],['el','ge'],['r','gr'],['x','gx'],['y','gy']]){const v=(e[g]-e[k])*m;e[k]+=v;d+=Math.abs(v);}
-  c.az=e.az;c.el=e.el;c.r=e.r;c.x=e.x;c.y=e.y; const z=EVEREST.hAt(e.x,e.y)-.25,k=clamp((e.r-2.5)/6,0,1); c.z=z+(7.3-z)*k; e.mv=d>4e-4; const w=W+'|'+Ht+'|'+q; if(w!==e.w){e.w=w;e.ch=true;} dirty=false; if(e.mv||e.ch){e.ch=false;redraw=true;return false;} return true; }
+  c.az=e.az;c.el=e.el;c.r=e.r;c.x=e.x;c.y=e.y; const z=EVEREST.hAt(e.x,e.y)-.25,k=clamp((e.r-2.5)/6,0,1); c.z=z+(7.3-z)*k; e.mv=d>4e-4||EVEREST.fade; const w=W+'|'+Ht+'|'+q; if(w!==e.w){e.w=w;e.ch=true;} dirty=false; if(e.mv||e.ch){e.ch=false;redraw=true;return false;} return true; }
 { const el=$('ev'),pt=new Map(); let mv=0,g0=0,c0=null; const two=()=>{const [a,b]=[...pt.values()];return [Math.hypot(a[0]-b[0],a[1]-b[1])||1,(a[0]+b[0])/2,(a[1]+b[1])/2];}, zoom=f=>{const r=evF.gr;evF.gr=clamp(r*f,2.2,17);BRUIT.zoom(f,evF.gr/8);};
   const pan=(dx,dy)=>{ const a=evF.az*Math.PI/180,k=evF.r/(W*1.25),u=dx*k,v=dy*k*1.6; evF.gx=clamp(evF.gx+u*Math.cos(a)-v*Math.sin(a),-11,11); evF.gy=clamp(evF.gy-u*Math.sin(a)-v*Math.cos(a),-11,11); };
   el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);pt.set(e.pointerId,[e.clientX,e.clientY]);if(pt.size===1)mv=0;else{mv=99;g0=two();}});
