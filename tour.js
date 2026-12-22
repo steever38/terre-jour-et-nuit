@@ -118,7 +118,7 @@ const VISITES=[
   {x:'C’est le seul endroit connu où il y a de la vie.',p:'Earth'}]},
  {id:'p4',n:'Mars',v:.45,s:'dark',o:{},b:[
   {x:'Mars, la planète rouge. Sa couleur vient de la rouille contenue dans sa poussière. Il y fait −63 °C en moyenne.',p:'Mars'},
-  {x:'Elle porte le plus haut volcan connu, le mont Olympe : près de 22 km de haut, deux fois et demie l’Everest.',p:'Mars'}]},
+  {x:'Elle porte le plus haut volcan connu, le mont Olympe : près de 22 km de haut, deux fois et demie la hauteur de l’Everest.',p:'Mars'}]},
  {id:'p5',n:'Jupiter',v:.45,s:'storm',o:{},b:[
   {x:'Jupiter, la géante. Toutes les autres planètes réunies tiendraient à l’intérieur.',p:'Jupiter'},
   {x:'Sa Tache rouge est une tempête plus large que la Terre. Et tout autour tournent quatre grandes lunes, découvertes par Galilée en 1610.',p:'Jupiter',z:3.6}]},
