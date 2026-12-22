@@ -37,9 +37,9 @@ const VISITES=[
   {x:'Elle est née d’une collision. Depuis environ 50 millions d’années, l’Inde s’enfonce sous l’Asie, et la roche se soulève encore de quelques millimètres par an.',c:[28,83.5,.31],a:[{n:'L’Inde avance',f:1,l:[[20.5,79.5],[23.5,80.3],[27.2,81.5]]}]},
   {x:'Au nord, le plateau du Tibet, à plus de 4 500 m d’altitude en moyenne. Au sud, les plaines du Gange, presque au niveau de la mer.',c:[29.5,85.5,.33],a:[{n:'Plateau du Tibet',c:[32.6,87],r:400},{n:'Plaine du Gange',l:[[29.4,78],[27.2,80],[25.6,82],[25.4,84.5],[25.3,87]]}]}]},
  {id:'ev',n:'L’Everest, 8 849 m',t:'2026-12-22T05:30Z',c:[27.99,86.93,.035],v:0,s:'ice',o:{},b:[
-  {x:'Et voici l’Everest, reconstitué avec son vrai relief. Son sommet est à 8 849 m, presque l’altitude des avions de ligne.',sc:3,e:[[196,13,17],[226,12,12.5]]},
-  {x:'À ses côtés, le Lhotse et le Nuptse forment un fer à cheval autour d’une vallée glaciaire. C’est par là que montent la plupart des alpinistes, côté Népal.',sc:3,e:[[226,12,12.5],[262,24,10.5]],at:[27.972,86.905]},
-  {x:'Le 29 mai 1953, Edmund Hillary et Tenzing Norgay atteignent le sommet pour la première fois. Là-haut, chaque respiration apporte trois fois moins d’oxygène qu’au bord de la mer.',sc:3,e:[[262,24,10.5],[205,17,7.5]]}]},
+  {x:'Et voici l’Everest, reconstitué avec son vrai relief. Son sommet est à 8 849 m, presque l’altitude des avions de ligne.',sc:3,e:[[256,5,14],[285,3,11.5]]},
+  {x:'À ses côtés, le Lhotse et le Nuptse forment un fer à cheval autour d’une vallée glaciaire. C’est par là que montent la plupart des alpinistes, côté Népal.',sc:3,e:[[285,3,11.5],[272,17,9.5]],at:[27.975,86.9]},
+  {x:'Le 29 mai 1953, Edmund Hillary et Tenzing Norgay atteignent le sommet pour la première fois. Là-haut, chaque respiration apporte trois fois moins d’oxygène qu’au bord de la mer.',sc:3,e:[[272,17,9.5],[300,7,7]]}]},
  {id:'7',n:'Les grands vides',t:'2026-12-22T22:00Z',c:[22,9,2.2],v:0,s:'dark',o:{},b:[
   {x:'Le Sahara couvre environ 9 millions de km², presque la taille des États-Unis. La nuit, il n’en reste qu’un trou noir.',a:[{n:'Sahara',l:[[31,-7],[34,0],[33,8],[30.5,15],[29.5,24],[28,31],[21,36],[17,32],[16,22],[15.5,12],[16.5,2],[17,-8],[18,-15.5],[24,-15],[28,-11],[31,-7]]}]},
   {x:'Même silence au cœur du bassin du Congo, couvert par la deuxième forêt tropicale du monde.',c:[4,20,1.2],a:[{n:'Bassin du Congo',c:[-.5,22],r:650}]}]},
