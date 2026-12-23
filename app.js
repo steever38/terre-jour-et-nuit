@@ -314,7 +314,7 @@ function riseSet(v,tz){ const [h,m]=hm(now,tz).split(':').map(Number), s=now-(h*
 const deg=(x,a,b)=>Math.abs(x).toFixed(2).replace('.',',')+'° '+(x>=0?a:b);
 let infoT=0;
 function info(){
-  if(evF){ const d=evF.d; $('pn').textContent=d.n; $('p1').textContent=d.s; $('p2').hidden=false;$('p3').hidden=true; $('p2').textContent=!RELIEF.ok?'Chargement du relief…':evF.vu?'':'Glissez, pincez ou touchez un nom'; return; }
+  if(evF){ const d=evF.d; $('pn').textContent=d.n; $('p1').textContent=d.s; $('p2').hidden=false;$('p3').hidden=true; $('p2').textContent=!RELIEF.ok?'Chargement du relief…':evF.vu?'':(SOURIS?'Souris pour tourner, ZQSD ou flèches pour avancer':'Tournez au doigt, avancez à la manette'); return; }
   if(SYS.on){ $('pn').textContent='Système solaire'; $('p1').textContent=new Date(now).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}); $('p3').hidden=true; $('p2').hidden=!!SYS.sel; $('p2').textContent='Touchez une planète. '+(SYS.real?'Vraies distances, planètes grossies.':'Vraies directions, distances resserrées.'); if(SYS.sel)sysCard(SYS.sel); return; }
   if(CIEL.on){ const c=skyC,a=alt(c.v,now); $('pn').textContent=c.n; $('p1').replaceChildren(Object.assign(document.createElement('b'),{textContent:hm(now,c.z)}),' · le ciel vu du sol'); $('p2').hidden=false;$('p3').hidden=true; $('p2').textContent=CIEL.say(now,t=>hm(+t,c.z)); sky(c.v); return; }
   if(pin&&pin.q){ qkInfo(pin.q); legend(); sky(pin.q.v); return; }
@@ -411,23 +411,41 @@ $('bc').onclick=()=>skyOpen(); $('cx').onclick=()=>evF?evClose():SYS.on?sysClose
 /* ---------- Everest en vue libre ---------- */
 let evF=null; const pm=d=>d.mo&&!d.mo.loin; // monument : on tourne autour de près
 function evOpen(k){ if(evF||tour||SYS.on||CIEL.on||!ready)return; BRUIT.jouer('vole'); close(); $('fin').hidden=true; if(!$('pi').hidden)issPanel(false); if(!$('pm').hidden)moonPanel(false); setPlay(false); vel=fly=null; follow=false;
-  const d=LIEUX.find(l=>l.k===k); evF={d,k,a:0,to:1,x:0,y:0,gx:0,gy:0,az:d.az-23,el:d.el,r:d.r*1.17,ga:d.az,ge:d.el,gr:d.r,ch:true}; document.body.classList.add('ev'); $('ev').hidden=false; $('leg').hidden=true; dirty=true;infoT=0; $('ev').focus({preventScroll:true}); go(...d.at,.12); Object.assign(fly,{sep:1,up:0,d:1500});
-  Promise.all([RELIEF.load(gl,prog,k),new Promise(r=>setTimeout(r,1150))]).then(()=>{ if(evF&&evF.k===k&&RELIEF.use(k)){RELIEF.reset();const [x,y]=RELIEF.xy(...d.at);const h=pm(d)?d.z:0;Object.assign(evF,{x,y,gx:x,gy:y,pret:1,h,gh:h});if(d.mo){$('nuit').hidden=false;$('nuit').setAttribute('aria-pressed','false');RELIEF.nuit=0;}infoT=0;} }).catch(()=>{if(evF&&evF.k===k)evClose();}); }
-function evClose(){ if(!evF||!evF.to)return; BRUIT.jouer('ferme'); evF.to=0; $('ev').hidden=$('nuit').hidden=true; if(evF.a===0)evEnd(); }
+  const d=LIEUX.find(l=>l.k===k); evF={d,k,a:0,to:1,x:0,y:0,gx:0,gy:0,az:d.az-23,el:d.el,r:d.r*1.17,ga:d.az,ge:d.el,gr:d.r,ch:true,geste:()=>{}}; touches.clear(); document.body.classList.add('ev'); $('ev').hidden=false; $('leg').hidden=true; dirty=true;infoT=0; $('ev').focus({preventScroll:true}); go(...d.at,.12); Object.assign(fly,{sep:1,up:0,d:1500});
+  Promise.all([RELIEF.load(gl,prog,k),new Promise(r=>setTimeout(r,1150))]).then(()=>{ if(evF&&evF.k===k&&RELIEF.use(k)){RELIEF.reset();const [x,y]=RELIEF.xy(...d.at);const h=pm(d)?d.z:0;Object.assign(evF,{x,y,gx:x,gy:y,pret:1,h,gh:h});$('jo').hidden=false;if(d.mo){$('nuit').hidden=false;$('nuit').setAttribute('aria-pressed','false');RELIEF.nuit=0;}infoT=0;} }).catch(()=>{if(evF&&evF.k===k)evClose();}); }
+function evClose(){ if(!evF||!evF.to)return; BRUIT.jouer('ferme'); evF.to=0; evF.jx=evF.jy=0; $('ev').hidden=$('nuit').hidden=$('jo').hidden=$('rc').hidden=true; if(evF.a===0)evEnd(); }
 function evEnd(){ const d=evF.d; evF=null; document.body.classList.remove('ev'); $('leg').hidden=false; go(...d.at,.12); shown='';dirty=true;infoT=0; }
 // vrai : rien n'a bougé, l'image affichée reste bonne
-function evTick(dt){ const e=evF,c=RELIEF.cam,m=1-Math.exp(-dt/130); if(!e.pret){if(!e.to)evEnd();return false;} const a0=e.a; e.a=clamp(e.a+(e.to?1:-1)*dt/700,0,1); if(!e.to&&e.a===0){evEnd();return false;}
+const SOURIS=matchMedia('(hover:hover) and (pointer:fine)').matches, touches=new Set(); let evQ=1; // evQ : finesse d'image retenue pour les lieux en 3D
+// déplacement du point visé : u vers la droite de l'écran, v vers l'avant (km)
+function evMove(u,v){ const a=evF.az*Math.PI/180,m=pm(evF.d)?clamp(9-evF.gr*.9,3,5.5):evF.d.S[0]*.32; evF.gx=clamp(evF.gx-u*Math.cos(a)-v*Math.sin(a),-m,m); evF.gy=clamp(evF.gy+u*Math.sin(a)-v*Math.cos(a),-m,m); }
+const evLoin=()=>{const [x,y]=RELIEF.xy(...evF.d.at);return Math.hypot(evF.gx-x,evF.gy-y);};
+function evTick(dt){ const e=evF,c=RELIEF.cam,m=1-Math.exp(-dt/130);
+  if(e.pret&&e.to){ e.geste(dt); const T=(...c)=>c.some(x=>touches.has(x))?1:0; let jx=T('KeyD','ArrowRight')-T('KeyA','ArrowLeft'),jy=T('KeyW','ArrowUp')-T('KeyS','ArrowDown'); const l=Math.hypot(jx,jy)||1,f=(T('ShiftLeft','ShiftRight')?2.2:1)/l,tr=T('KeyE')-T('KeyQ'); jx=jx*f+(e.jx||0);jy=jy*f+(e.jy||0); if(tr)e.ga-=tr*dt*.06;
+    if(jx||jy){ if(!e.vu){e.vu=1;infoT=0;} const k=Math.max(e.r,.15)*Math.min(dt,60)/1000*.8; evMove(jx*k,jy*k); if(pm(e.d)&&evLoin()>.2)e.gh+=(Math.min(e.gh,.012+.05*e.gr)-e.gh)*(1-Math.exp(-dt/600)); } const o=evLoin()<Math.max(.12,e.d.r*.3); if($('rc').hidden!==o)$('rc').hidden=o; } if(!e.pret){if(!e.to)evEnd();return false;} const a0=e.a; e.a=clamp(e.a+(e.to?1:-1)*vrai/700,0,1); if(!e.to&&e.a===0){evEnd();return false;}
   let d=Math.abs(e.a-a0); for(const [k,g] of [['az','ga'],['el','ge'],['r','gr'],['x','gx'],['y','gy'],['h','gh']]){const v=(e[g]-e[k])*m;e[k]+=v;d+=Math.abs(v);}
-  c.az=e.az;c.el=e.el;c.r=e.r;c.x=e.x;c.y=e.y; const z=RELIEF.hAt(e.x,e.y)-.25,k=clamp((e.r/e.d.r-.22)/.52,0,1); c.z=pm(e.d)?z+.25+e.h:z+(e.d.z-z)*k; e.mv=d>4e-4||RELIEF.fade; const w=W+'|'+Ht+'|'+q; if(w!==e.w){e.w=w;e.ch=true;} dirty=false; if(e.mv||e.ch){e.ch=false;redraw=true;return false;} return true; }
+  c.az=e.az;c.el=e.el;c.r=e.r;c.x=e.x;c.y=e.y; const z=RELIEF.hAt(e.x,e.y)-.25,k=clamp((e.r/e.d.r-.22)/.52,0,1); const zv=pm(e.d)?z+.25+e.h:z+(e.d.z-z)*k; if(e.zs===undefined)e.zs=zv; { const q=(zv-e.zs)*(1-Math.exp(-dt/220)); e.zs+=q; d+=Math.abs(q); } c.z=e.zs; e.mv=d>4e-4||RELIEF.fade; const w=W+'|'+Ht+'|'+q; if(w!==e.w){e.w=w;e.ch=true;} dirty=false; if(e.mv||e.ch){e.ch=false;redraw=true;return false;} return true; }
 $('nuit').onclick=()=>{ if(!evF)return; RELIEF.nuit=!RELIEF.nuit; $('nuit').setAttribute('aria-pressed',RELIEF.nuit); BRUIT.jouer('lieu'); evF.ch=true; };
-{ const el=$('ev'),pt=new Map(); let mv=0,g0=0,c0=null; const two=()=>{const [a,b]=[...pt.values()];return [Math.hypot(a[0]-b[0],a[1]-b[1])||1,(a[0]+b[0])/2,(a[1]+b[1])/2];}, zoom=f=>{const r=evF.gr;evF.gr=clamp(r*f,evMin(),pm(evF.d)?evF.d.mo.max||6.5:evF.d.r*1.5);BRUIT.zoom(f,evF.gr/8);};
-  const evMin=()=>{const s=RELIEF.st;if(pm(evF.d))return evF.d.mo.rm;return s&&Math.hypot(evF.gx-s.O[0],evF.gy-s.O[1])<.3?.05:evF.d.r*.2;};
-  const pan=(dx,dy)=>{ const a=evF.az*Math.PI/180,k=evF.r/(W*1.25),u=dx*k; let v=dy*k*1.6; if(pm(evF.d)){const t=evF.el*Math.PI/180,h=evF.gh+dy*k*Math.cos(t),g=clamp(h,.002,Math.max(.03,evF.d.z*2.1));v=dy*k*Math.sin(t)*1.6+(h-g)*1.6;evF.gh=g;} const m=pm(evF.d)?4:evF.d.S[0]*.27; evF.gx=clamp(evF.gx+u*Math.cos(a)-v*Math.sin(a),-m,m); evF.gy=clamp(evF.gy-u*Math.sin(a)-v*Math.cos(a),-m,m); evF.gr=Math.max(evF.gr,evMin()); };
-  el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);pt.set(e.pointerId,[e.clientX,e.clientY]);if(pt.size===1)mv=0;else{mv=99;g0=two();}});
-  el.addEventListener('pointermove',e=>{const p=pt.get(e.pointerId);if(!p||!evF)return;if(mv>40&&!evF.vu){evF.vu=1;infoT=0;}const dx=e.clientX-p[0],dy=e.clientY-p[1];p[0]=e.clientX;p[1]=e.clientY;mv+=Math.hypot(dx,dy); if(pt.size===2){const g=two();zoom(g0[0]/g[0]);pan(g[1]-g0[1],g[2]-g0[2]);g0=g;} else if(mv>6){evF.ga+=dx*.32;evF.ge=clamp(evF.ge+dy*.22,1,78);} });
-  const up=e=>{if(!pt.delete(e.pointerId)||!evF)return;if(pt.size===2)g0=two();if(!pt.size&&e.type==='pointerup'&&mv<8){const s=RELIEF.peakAt(e.clientX,e.clientY);if(s){BRUIT.jouer('lieu');[evF.gx,evF.gy]=RELIEF.xy(...s);if(pm(evF.d)){evF.gh=s.zh*.5;evF.gr=Math.min(evF.gr,Math.max(.07,s.zh*2.3));return;}evF.gr=Math.min(evF.gr,s.zh?.085:evF.d.r*.56);if(s.zh){evF.ga=evF.az+((55-evF.az+540)%360+360)%360-180;evF.ge=8;}}}}; el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+{ const el=$('ev'),pt=new Map(); let mv=0,g0=null,deux=false,za=0,ta=0,zo=0,to=0,vx=0,vy=0; const two=()=>{const [a,b]=[...pt.values()];return [Math.hypot(a[0]-b[0],a[1]-b[1])||1,(a[0]+b[0])/2,(a[1]+b[1])/2,Math.atan2(b[1]-a[1],b[0]-a[0])];}, zoom=f=>{const r=evF.gr;evF.gr=clamp(r*f,evMin(),pm(evF.d)?evF.d.mo.max||6.5:evF.d.r*1.5);BRUIT.zoom(f,evF.gr/8);};
+  const evMin=()=>{const s=RELIEF.st;if(pm(evF.d))return evF.d.mo.rm;return s&&Math.hypot(evF.gx-s.O[0],evF.gy-s.O[1])<.3?.05:evF.d.r*(evF.d.mo?.1:.2);};
+  // glissement à deux doigts : le sol suit les doigts ; tout près d'un monument, on monte et descend le long de lui
+  const pan=(dx,dy)=>{ const k=evF.r/RELIEF.V.fo,t=evF.el*Math.PI/180; let v=dy*k/Math.max(.36,Math.sin(t)); if(pm(evF.d)&&evF.gr<evF.d.r*.75&&evLoin()<.15){const h=evF.gh+dy*k*Math.cos(t),g=clamp(h,.002,Math.max(.03,evF.d.z*2.1));v=dy*k*Math.sin(t)+(h-g);evF.gh=g;} evMove(-dx*k,v); evF.gr=Math.max(evF.gr,evMin()); };
+  // une fois par image : glisser, pincer et tourner ensemble ; zoom et rotation attendent un geste franc, puis l'élan s'éteint
+  const geste=dt=>{ if(pt.size===2){ const g=two(); if(!g0){g0=g;za=ta=zo=to=vx=vy=0;return;} const dx=g[1]-g0[1],dy=g[2]-g0[2],z=Math.log(g0[0]/g[0]),t=Math.atan2(Math.sin(g[3]-g0[3]),Math.cos(g[3]-g0[3])); g0=g; if(dx||dy)pan(dx,dy); za+=z;ta+=t; if(!zo&&Math.abs(za)>.06)zo=1;else if(zo&&z)zoom(Math.exp(z)); if(!to&&Math.abs(ta)>.14)to=1;else if(to)evF.ga-=t*180/Math.PI; const q=Math.min(1,dt/60);vx+=(dx/dt-vx)*q;vy+=(dy/dt-vy)*q; if(!evF.vu){evF.vu=1;infoT=0;} }
+    else { g0=null; if(vx||vy){ if(Math.hypot(vx,vy)<.03)vx=vy=0;else{pan(vx*dt,vy*dt);const f=Math.exp(-dt/240);vx*=f;vy*=f;} } } };
+  el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);if(!pt.size)deux=false;pt.set(e.pointerId,[e.clientX,e.clientY]);vx=vy=0;g0=null;if(evF){evF.geste=geste;evF.ch=true;}if(pt.size===1)mv=0;else{mv=99;deux=true;}});
+  el.addEventListener('pointermove',e=>{const p=pt.get(e.pointerId);if(!p||!evF)return;if(mv>40&&!evF.vu){evF.vu=1;infoT=0;}const dx=e.clientX-p[0],dy=e.clientY-p[1];p[0]=e.clientX;p[1]=e.clientY;mv+=Math.hypot(dx,dy); if(evF)evF.ch=true; if(!deux&&mv>6){evF.ga+=dx*.32;evF.ge=clamp(evF.ge+dy*.22,1,78);} });
+  const up=e=>{if(!pt.delete(e.pointerId)||!evF)return;g0=null;if(!pt.size&&e.type==='pointerup'&&mv<8){const s=RELIEF.peakAt(e.clientX,e.clientY);if(s){BRUIT.jouer('lieu');[evF.gx,evF.gy]=RELIEF.xy(...s);if(pm(evF.d)){evF.gh=s.zh*.5;evF.gr=Math.min(evF.gr,Math.max(.07,s.zh*2.3));return;}evF.gr=Math.min(evF.gr,s.zh?.085:evF.d.r*.56);if(s.zh){evF.ga=evF.az+((55-evF.az+540)%360+360)%360-180;evF.ge=8;}}}}; el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
   el.addEventListener('wheel',e=>{e.preventDefault();if(evF)zoom(Math.exp(clamp(e.deltaY,-120,120)*.0015));},{passive:false});
-  el.addEventListener('keydown',e=>{const k={ArrowLeft:['ga',-8],ArrowRight:['ga',8],ArrowUp:['ge',5],ArrowDown:['ge',-5]}[e.key];if(k){evF[k[0]]+=k[1];evF.ge=clamp(evF.ge,1,78);e.preventDefault();}else if(e.key==='+'||e.key==='-')zoom(e.key==='+'?.85:1.18);}); }
+  // clavier : ZQSD ou flèches pour avancer, A et E pour tourner, Maj pour aller plus vite (codes physiques, donc WASD sur un clavier anglais)
+  addEventListener('keydown',e=>{ if(!evF||e.ctrlKey||e.metaKey||e.altKey)return; if(e.key==='+'||e.key==='-'){zoom(e.key==='+'?.85:1.18);evF.ch=true;return;} if(/^(Key[WASDQE]|Arrow\w+|Shift\w+)$/.test(e.code)){touches.add(e.code);evF.ch=true;if(e.code[0]==='A')e.preventDefault();} });
+  addEventListener('keyup',e=>touches.delete(e.code)); addEventListener('blur',()=>touches.clear());
+  // manette : le pouce donne la direction et la vitesse
+  const jo=$('jo'),bj=jo.querySelector('i');let id=null;
+  const pos=e=>{const q=jo.getBoundingClientRect();let x=(e.clientX-q.left)/q.width*2-1,y=(e.clientY-q.top)/q.height*2-1;const l=Math.hypot(x,y),n=Math.min(1,l);if(l){x*=n/l;y*=n/l;}bj.style.transform=`translate(${x*32}px,${y*32}px)`;const v=n<.12?0:(n-.12)/.88*n;if(evF){evF.jx=n?x/n*v:0;evF.jy=n?-y/n*v:0;evF.ch=true;}},
+    fin=e=>{if(e.pointerId!==id)return;id=null;bj.style.transform='';if(evF)evF.jx=evF.jy=0;};
+  jo.addEventListener('pointerdown',e=>{if(id!==null||!evF)return;e.preventDefault();id=e.pointerId;jo.setPointerCapture(id);if(!evF.vu){evF.vu=1;infoT=0;}pos(e);});jo.addEventListener('pointermove',e=>{if(e.pointerId===id)pos(e);});for(const t of ['pointerup','pointercancel','lostpointercapture'])jo.addEventListener(t,fin);
+  $('rc').onclick=()=>{ if(!evF)return; BRUIT.jouer('lieu'); const d=evF.d; [evF.gx,evF.gy]=RELIEF.xy(...d.at); evF.gh=pm(d)?d.z:0; evF.gr=d.r; evF.ge=d.el; }; }
 $('vr').replaceChildren(...LIEUX.map(l=>{const b=document.createElement('button');b.dataset.l=l.k;b.innerHTML='<b></b><span></span>';b.children[0].textContent=l.n;b.children[1].textContent=l.s;b.onclick=()=>evOpen(l.k);return b;}));
 $('be').onclick=()=>{const o=$('vr').hidden;$('vr').hidden=!o;$('be').setAttribute('aria-expanded',o);if(o)$('vr').scrollIntoView({block:'nearest'});};
 /* ---------- Système solaire ---------- */
@@ -492,21 +510,21 @@ let clicT=0; document.addEventListener('click',()=>{clicT=performance.now();},tr
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||b.closest('#gv,#vl,#fv')||tour&&b.id!=='tq')return;BRUIT.clicSi(/^(mx|ix|yx|fx|cx|gx)$/.test(b.id)?'ferme':'clic',clicT);});
 
 /* ---------- Boucle ---------- */
-let qK=0,last=0,liveT=0,slow=0,fast=0,heavy=0,wasBusy=false;
+let vrai=0,qK=0,last=0,liveT=0,slow=0,fast=0,heavy=0,wasBusy=false;
 function frame(ts){
-  requestAnimationFrame(frame); const raw=ts-last, dt=Math.min(raw,60); last=ts; if(!ready)return; let anim=false;
+  requestAnimationFrame(frame); const raw=ts-last, dt=Math.min(raw,60); last=ts; vrai=Math.min(raw,240); if(!ready)return; let anim=false;
   if(playing){now+=dt*speed;dirty=anim=true;}
   else if(live&&ts-liveT>((opt.iss||opt.sats)&&cam.h<1.6?120:1000)){liveT=ts;now=Date.now();dirty=true;}
   if(vel){ pan(vel[0]*dt,vel[1]*dt); const f=Math.exp(-dt/420); vel[0]*=f;vel[1]*=f; anim=true; if(Math.hypot(...vel)<.012)vel=null; }
   if(fly){ const f=fly; f.t+=dt; let k=Math.min(f.t/f.d,1); const e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2; if(f.track&&now!==f.n0){const c=trackCam();f.la=c[0];f.dl=((c[1]-f.a.lo+540)%360)-180;f.n0=now;} const r=f.sep?ease(clamp((k-.25)/.75,0,1)):e,z=f.sep?ease(Math.min(1,k/.6)):e; cam.la=f.a.la+(f.la-f.a.la)*r; cam.lo=((f.a.lo+f.dl*r+540)%360)-180; cam.h=Math.exp(Math.log(f.a.h)*(1-z)+Math.log(f.h)*z)+f.up*Math.sin(Math.PI*e)**2; cam.br=f.a.br*(1-r)+f.br*r; dirty=anim=true; if(k===1){follow=f.track||false;fly=null;infoT=0;} }
   if(tour){tourTick(dt);anim=true;}
   if(evF&&(evF.a<1||evF.mv))anim=true;
-  { const h=evF||tour&&tour.sc===3&&tour.sa>0; if(h&&!qK)qK=q; else if(!h&&qK){if(q!==qK){q=qK;setQ();dirty=true;}qK=0;slow=fast=0;} }
+  { const h=evF||tour&&tour.sc===3&&tour.sa>0; if(h&&!qK){qK=q;if(evQ<q){q=evQ;setQ();}} else if(!h&&qK){evQ=q;if(q!==qK){q=qK;setQ();dirty=true;}qK=0;slow=fast=0;} }
   if(follow&&dirty){ const c=trackCam(); cam.la=c[0];cam.lo=c[1];if(follow!=='iss')cam.h=c[2]; }
   if(!$('pi').hidden&&ts>issT){issT=ts+400;issInfo();}
   if(!$('pm').hidden&&ts>moonT){moonT=ts+(playing?150:1000);moonInfo();}
   // résolution adaptée au téléphone
-  if((anim||pts.size)&&wasBusy&&raw<250){ if(raw>30)slow++; else if(raw<20)fast++; if(slow+fast>40){ if(slow>24&&q>.5){q=Math.max(.5,q*.85);setQ();} slow=fast=0; } } wasBusy=anim||pts.size>0;
+  if((anim||pts.size)&&wasBusy&&raw<(qK?3000:250)){ if(raw>30)slow+=qK&&raw>70?5:1; else if(raw<20)fast++; const nb=qK?18:40; if(slow+fast>nb){ if(slow>nb*.6&&q>.5){q=Math.max(.5,q*.85);setQ();} slow=fast=0; } } wasBusy=anim||pts.size>0; RELIEF.eco=qK>0&&q<.8;
   if(!$('gate').hidden&&!fly&&!pts.size&&!calm){cam.lo=((cam.lo+dt*.0035+540)%360)-180;dirty=true;anim=true;}
   if(SYS.on){ SYS.tick(dt,now); if(SYS.on){ if(dirty||SYS.dirty||playing){dirty=false;ui();SYS.draw(now,playing||tour&&tour.s.b[tour.b].v>99,dt);} if(ts>infoT){infoT=ts+(playing?250:1000);info();} return; } }
   if(CIEL.on){ if(dirty||CIEL.dirty){dirty=false;ui();CIEL.draw(now);infoT=Math.min(infoT,ts+120);} if(ts>infoT){infoT=ts+1000;info();} return; }
