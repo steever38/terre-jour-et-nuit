@@ -6,4 +6,6 @@ Page statique, sans installation. La géolocalisation sert seulement à choisir 
 
 ## Sources
 
+Monuments et quartiers : plans des bâtiments, rues, ponts, eau et arbres © contributeurs OpenStreetMap (licence ODbL), réunis par la fondation Overture Maps avec Google Open Buildings et Microsoft ; hauteurs réelles quand elles sont connues, estimées sinon ; façades, toits et végétation simulés ; monuments et statues modélisés pour cette application d’après leurs dimensions connues, certains détails sont interprétés.
+
 Images NASA (Blue Marble, Black Marble), Natural Earth, villes GeoNames (CC BY 4.0), mosaïque Sentinel-2 2021 d’ESA WorldCover (CC BY 4.0, contient des données Copernicus modifiées), relief Copernicus GLO-30 et images Sentinel-2 (Copernicus) pour les sept lieux en 3D, statue du Christ Rédempteur modélisée pour cette application, relief Terrain Tiles (Mapzen), textures des planètes Solar System Scope (CC BY 4.0), astronomy-engine (MIT). Voix de synthèse créée avec Qwen3-TTS.

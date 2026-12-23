@@ -3,7 +3,7 @@
 //   {n nom, c [lat, lon], r rayon en km}   cercle     {n nom, l [[lat, lon]…], f flèche}   tracé
 //   y texte lu si différent de x ; r rotation de caméra (degrés/s) ; sc simulation d'éclipse, q sa progression
 //   satellites : g groupes visibles (ordre de SATG), rg orbites tracées, bm signaux vers la ville
-//   l lieu en 3D (lieux3d.js, 'ev' par défaut), e sa vue [d'où, hauteur, distance] du début à la fin, at lieu visé ; p planète suivie (vide : tout le système), top de haut, real vraies distances
+//   l lieu en 3D (lieux3d.js, 'ev' par défaut), e sa vue [d'où, hauteur, distance] du début à la fin, at lieu visé, h hauteur visée (km), nt de nuit ; p planète suivie (vide : tout le système), top de haut, real vraies distances
 // Après toute modification d'un texte, la voix (v/<id>-<temps>.mp3 et voice.js) est à régénérer.
 const STORM=[[0,52,-47],[6,54,-44],[12,55,-43],[18,57,-35],[24,59,-28]];
 const stormAt=ms=>{const h=Math.max(0,Math.min(23.9,(ms-Date.UTC(2026,11,22))/36e5)),i=Math.floor(h/6),k=h/6-i,a=STORM[i],b=STORM[i+1];return [a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k];};
@@ -156,9 +156,30 @@ const VISITES=[
   {x:'Le Grand Canyon, en Arizona : 446 km de long et plus de 1 800 m de profondeur, creusés par le fleuve Colorado en 5 à 6 millions d’années.',sc:3,l:'gc',e:[[176,30,14],[205,20,8.5]]},
   {x:'Chaque couche de roche est une page d’histoire. Les plus anciennes, tout au fond, ont près de 2 milliards d’années.',sc:3,l:'gc',e:[[205,20,8.5],[232,16,6]]}]},
  {id:'ri',n:'La baie de Rio',t:'2026-06-21T15:00Z',c:[-22.95,-43.18,0.05],v:0,s:'ocean',o:{},b:[
-  {x:'Rio de Janeiro, coincée entre l’océan et la montagne. Le Pain de Sucre, 396 m, garde l’entrée de la baie de Guanabara.',sc:3,l:'ri',e:[[92,22,8],[114,15,4.6]]},
-  {x:'Au sommet du Corcovado, à 710 m, se dresse le Christ Rédempteur : 30 m de haut, sans compter son socle.',sc:3,l:'ri',e:[[114,15,4.6],[48,7,.08]],at:[-22.95191,-43.21048]}]},
+  {x:'Rio de Janeiro, coincée entre l’océan et la montagne. Le Pain de Sucre, 396 m, garde l’entrée de la baie de Guanabara.',sc:3,l:'ri',e:[[88,20,7],[116,12,3.4]]},
+  {x:'Au sommet du Corcovado, à 710 m, se dresse le Christ Rédempteur : 30 m de haut, sans compter son socle.',sc:3,l:'ri',e:[[116,12,3.4],[48,7,.08]],at:[-22.95191,-43.21048]}]},
  {id:'lo',n:'À vous de jouer',c:[25,5,'far'],v:.4,s:'earth',o:{},b:[
   {x:'Vous pouvez y retourner quand vous voulez : touchez Lieux en 3D dans le menu.',r:3}]}
+]},
+{k:'monuments',n:'Les monuments',S:[
+ {id:'mn',n:'Monuments du monde',c:[30,15,'far'],v:.4,s:'earth',o:{},b:[
+  {x:'Cinq monuments célèbres, modélisés en 3D à leur vraie taille, dans leur vrai décor.',r:3}]},
+ {id:'te',n:'La tour Eiffel',t:'2026-06-21T10:00Z',c:[48.858,2.294,0.05],v:0,s:'city',o:{},b:[
+  {x:'La tour Eiffel, 330 m avec ses antennes. Construite en deux ans pour l’Exposition universelle de 1889, elle devait être démontée vingt ans plus tard.',sc:3,l:'te',e:[[345,12,1.15],[318,9,.62]],h:[.13,.16]},
+  {x:'Elle compte 18 000 pièces de fer et 2,5 millions de rivets. La nuit, 20 000 ampoules la font scintiller au début de chaque heure.',sc:3,l:'te',e:[[318,9,.62],[262,14,.5]],h:[.16,.15],nt:1}]},
+ {id:'gi',n:'Les pyramides de Gizeh',t:'2026-06-21T09:00Z',c:[29.977,31.133,0.05],v:0,s:'dark',o:{},b:[
+  {x:'Les pyramides de Gizeh, près du Caire. Celle de Khéops mesurait 146 m : elle est restée la plus haute construction du monde pendant plus de 3 800 ans.',sc:3,l:'gi',e:[[112,20,2.1],[150,11,1.05]],h:[.05,.05]},
+  {x:'Le Sphinx, 73 m de long et 20 m de haut, est taillé directement dans la roche. Il a environ 4 500 ans.',sc:3,l:'gi',e:[[128,12,.30],[72,8,.085]],h:[.012,.010],at:[29.97528,31.1378]}]},
+ {id:'tj',n:'Le Taj Mahal',t:'2026-06-21T07:00Z',c:[27.175,78.042,0.05],v:0,s:'river',o:{},b:[
+  {x:'Le Taj Mahal, en Inde. L’empereur Shah Jahan l’a fait construire en marbre blanc pour son épouse, morte en 1631.',sc:3,l:'tj',e:[[180,7,.62],[186,4,.25]],h:[.03,.034]},
+  {x:'Il mesure 73 m de haut, et environ 20 000 ouvriers y ont travaillé. Le marbre change de couleur avec la lumière du jour.',sc:3,l:'tj',e:[[186,4,.25],[222,13,.20]],h:[.034,.036]}]},
+ {id:'cl',n:'Le Colisée',t:'2026-06-21T09:00Z',c:[41.89,12.492,0.05],v:0,s:'city',o:{},b:[
+  {x:'Le Colisée, à Rome, ouvert en l’an 80. Il mesure 188 m de long et pouvait accueillir environ 50 000 spectateurs.',sc:3,l:'cl',e:[[352,20,.62],[28,9,.30]],h:[.016,.020]},
+  {x:'Sous l’arène, des couloirs et des monte-charges faisaient surgir les gladiateurs et les animaux. Une partie du mur s’est effondrée lors d’un tremblement de terre, en 1349.',sc:3,l:'cl',e:[[150,30,.34],[205,37,.19]],h:[.01,.002]}]},
+ {id:'sl',n:'La statue de la Liberté',t:'2026-06-21T15:00Z',c:[40.689,-74.044,0.05],v:0,s:'ocean',o:{},b:[
+  {x:'La statue de la Liberté, à New York : 46 m, et 93 m avec son socle. C’est un cadeau de la France, inauguré en 1886.',sc:3,l:'sl',e:[[238,9,.62],[208,5,.24]],h:[.055,.058]},
+  {x:'Sa peau de cuivre ne fait que 2,4 mm d’épaisseur et elle est devenue verte avec le temps. Son squelette de fer a été conçu par Gustave Eiffel.',sc:3,l:'sl',e:[[178,5,.16],[148,3,.045]],h:[.066,.074]}]},
+ {id:'mf',n:'À vous de jouer',c:[30,15,'far'],v:.4,s:'earth',o:{},b:[
+  {x:'Vous pouvez les revoir quand vous voulez : touchez Lieux en 3D dans le menu.',r:3}]}
 ]}];
 let TOUR=VISITES[0].S;
