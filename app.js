@@ -27,7 +27,7 @@ let fx=null,fbo=null,rate=0; const FXK=[['aw','wind'],['ac','cur'],['ap','planes
 let issNow=null,issXY=null,satV=null,satN=0,satPin=-1,satId=null;
 let W=1,Ht=1,dpr=1,q=1,foc=1,cx=0,cy=0,basis=null,homeH=6;
 
-const satA=[1,1,1,1,1,1];
+const satA=[1,1,1,1,1,1,1];
 const ecPC=()=>W>=760, barH=()=>!$('gate').hidden?0:ec?$('ecB').offsetHeight:tour?$('tour').offsetHeight:$('bar').offsetHeight+($('pm').hidden?0:$('pm').offsetHeight+8)+($('pi').hidden?0:$('pi').offsetHeight+8)+[$('mt'),$('pt')].reduce((s,e)=>s+(e.hidden?0:e.offsetHeight+8+($('live').classList.contains('on')?0:42)),0);
 function resize(){
   W=innerWidth;Ht=innerHeight;dpr=Math.min(devicePixelRatio||1,2);
@@ -217,7 +217,7 @@ function tourTick(dt){ const s=tour.s,b=s.b[tour.b],full=tour.vd+1.1; if(tour.ru
   if(b.r&&tour.run&&!fly){ cam.lo=((cam.lo+b.r*dt/1000+540)%360)-180; dirty=true; }
   // simulation d'éclipse, en fondu par-dessus le globe
   tour.sa=clamp(tour.sa+(b.sc&&(b.sc!==3||RELIEF.k===(b.l||'ev')&&RELIEF.ok&&!tour.vol)?1:-1)*dt/900,0,1); if(b.sc===1)tour.th=b.q[0]+(b.q[1]-b.q[0])*(p*p*(3-2*p)*.5+p*.5); if(b.sc===2)now=ECLIPSE.peak()+ECLIPSE.lerp(b.q,p)*6e4; if(tour.sa>0)redraw=true;
-  { const g=b.g||[1,1,1,1,1,1]; for(let i=0;i<6;i++){const d=g[i]-satA[i];if(Math.abs(d)>.004){satA[i]+=d*Math.min(1,dt/450);dirty=true;}} }
+  { const g=b.g||[1,1,1,1,1,1]; for(let i=0;i<7;i++){const d=(g[i]||0)-satA[i];if(Math.abs(d)>.004){satA[i]+=d*Math.min(1,dt/450);dirty=true;}} }
   const f=(tour.b+p)/s.b.length; [...$('td').children].forEach((e,i)=>e.firstChild.style.width=(i<tour.i?100:i>tour.i?0:f*100)+'%');
   $('tc').classList.toggle('vis',!!b.sc&&(b.sc!==3||tour.sa>.5)); $('tc').textContent=b.sc===3?'Vrai relief, sans exagération. Glissez pour tourner':(b.sc===1?'Schéma, tailles et distances non respectées':(b.sc===2?'Vu de Louxor, en accéléré, ':'')+new Date(now).toLocaleString('fr-FR',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',...(b.sc===2?{second:'2-digit'}:{})}));
   let mv=false; if(!fly)for(const m of tour.marks)if(m.age<6200){m.age+=dt;mv=true;} for(const m of tour.old){m.out+=dt;mv=true;} tour.old=tour.old.filter(m=>m.out<500); if(mv||b.bm)redraw=true;
@@ -350,7 +350,31 @@ let ptS='';
 function satFiche(){ const e=SAT.el[satPin],f=e.f||[],i=SAT.info(satPin,now),h=Math.floor(i.tour/60),mi=Math.round(i.tour%60),geo=e.g===3&&Math.abs(i.tour-1436)<8;
   const km=i.km<2000?Math.round(i.km):Math.round(i.km/10)*10, L=[['Pays ou opérateur',FICHE.pays(f[0],e)],['Lancé le',f[1]?new Date(f[1]+'T12:00Z').toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}):''],['Lancé depuis',FICHE.base(f[2])],['État',f.length?FICHE.etat(f[3]):''],['Altitude',km.toLocaleString('fr-FR')+' km'],['Vitesse',(Math.round(i.v/100)*100).toLocaleString('fr-FR')+' km/h'],['Un tour de la Terre',geo?'Environ 24 h':h?h+' h '+String(mi).padStart(2,'0'):mi+' min']].filter(a=>a[1]);
   const r=FICHE.role(e)+(geo?' Il tourne à la même vitesse que la Terre : vu du sol, il '+(e.e[0]<1?'ne bouge pas.':'bouge très peu.'):''), k=e.id+r+L.join(); if(k===ptS)return; ptS=k;
-  $('ptn').textContent=e.n; $('ptg').textContent=['Satellite GPS','Satellite Galileo','Satellite Starlink','Satellite géostationnaire','Station spatiale','Science et météo'][e.g]; $('ptg').style.color=SATG[e.g][1]; $('ptr').textContent=r.trim(); $('ptr').hidden=!r.trim(); $('ptl').replaceChildren(...L.map(([a,b])=>{const d=document.createElement('div');d.append(Object.assign(document.createElement('dt'),{textContent:a}),Object.assign(document.createElement('dd'),{textContent:b}));return d;})); }
+  $('ptn').textContent=e.n; $('ptg').textContent=['Satellite GPS','Satellite Galileo','Satellite Starlink','Satellite géostationnaire','Station spatiale','Science et météo','Satellite'][e.g]; $('ptg').style.color=SATG[e.g][1]; $('ptr').textContent=r.trim(); $('ptr').hidden=!r.trim(); $('ptl').replaceChildren(...L.map(([a,b])=>{const d=document.createElement('div');d.append(Object.assign(document.createElement('dt'),{textContent:a}),Object.assign(document.createElement('dd'),{textContent:b}));return d;})); }
+/* ---------- Liste de tous les satellites ---------- */
+const SLT=['GPS','Galileo','Starlink','Géostationnaire','Station','Science et météo','Autre'], SLH=54; let slD=null,slL=[],slK='d',slS=-1,slAv=null,slP=null;
+const slCol=new Intl.Collator('fr',{numeric:true,sensitivity:'base'});
+const slType=e=>{ if(e.g<6)return SLT[e.g]; const r=FICHE.role(e); return /^Internet/.test(r)?'Internet':/^Navig/.test(r)?'Navigation':/^(Photog|Radar|Il mesure|Il surv|Il suit)/.test(r)?'Observation de la Terre':/^(Télécom|Téléph|Relie|Relais|Radio)/.test(r)?'Télécommunications':/ilitaire/.test(r)?'Militaire':/^(Météo|Suit la mét)/.test(r)?'Science et météo':/^(Un module|Lié)/.test(r)?'Station':'Autre'; };
+function slOpen(){ close(); BRUIT.jouer('ouvre'); slAv=document.activeElement; $('sl').hidden=false; $('slx').focus({preventScroll:true}); if(slD){slPeint();return;} $('sln').textContent='Chargement de la liste…';
+  SAT.catalogue().then(c=>{ slD=c.map(e=>{ const f=e.f||[],a=Math.cbrt(398600.4418/(e.e[5]*2*Math.PI/86400)**2)-6378,p=FICHE.nation(f[0]),o={e,n:e.n,t:slType(e),p,d:f[1]||'',b:FICHE.base(f[2]),s:f.length?FICHE.etat(f[3]):'',a,m:1440/e.e[5]}; o.q=norm([e.n,p,o.t,o.b,o.d,FICHE.role(e),f[1]?slDate(f[1],1):''].join(' ')); return o; });
+    const N={}; for(const o of slD)N[o.p]=(N[o.p]||0)+1; const op=(v,t)=>Object.assign(document.createElement('option'),{value:v,textContent:t}); $('slp').replaceChildren(op('','Tous les pays'),...Object.keys(N).sort(slCol.compare).map(k=>op(k,k+' ('+N[k].toLocaleString('fr-FR')+')')));
+    const M={}; for(const o of slD)M[o.t]=(M[o.t]||0)+1; $('slt').replaceChildren(op('','Tous les types'),...Object.keys(M).sort((a,b)=>(a==='Autre')-(b==='Autre')||slCol.compare(a,b)).map(t=>op(t,t+' ('+M[t].toLocaleString('fr-FR')+')'))); slFiltre(); }).catch(()=>{$('sln').textContent='La liste n’a pas pu être chargée. Vérifiez la connexion, puis rouvrez-la.';}); }
+function slFerme(){ if($('sl').hidden)return; $('sl').hidden=true; slAv&&slAv.focus&&slAv.focus({preventScroll:true}); }
+const slDates=new Map(), slDate=(d,l)=>{const k=d+(l||'');if(!slDates.has(k))slDates.set(k,new Date(d+'T12:00Z').toLocaleDateString('fr-FR',l?{day:'numeric',month:'long',year:'numeric'}:{day:'2-digit',month:'2-digit',year:'numeric'}));return slDates.get(k);};
+function slFiltre(){ if(!slD)return; const w=norm($('slq').value).split(/\s+/).filter(Boolean),p=$('slp').value,t=$('slt').value; slL=slD.filter(o=>(!p||o.p===p)&&(!t||o.t===t)&&w.every(x=>o.q.includes(x)));
+  const nom=(a,b)=>slCol.compare(a.n,b.n), k=slK; if(k==='n')slL.sort((a,b)=>slS*nom(a,b)); else if(k==='a'||k==='m')slL.sort((a,b)=>slS*(a[k]-b[k])||nom(a,b)); else if(k==='d')slL.sort((a,b)=>!a.d-!b.d||slS*(a.d<b.d?-1:a.d>b.d?1:0)||nom(a,b)); else slL.sort((a,b)=>!a[k]-!b[k]||slS*slCol.compare(a[k],b[k])||nom(a,b));
+  $('sln').textContent=slL.length?slL.length.toLocaleString('fr-FR')+(slL.length>1?' satellites':' satellite')+(slL.length<slD.length?' sur '+slD.length.toLocaleString('fr-FR'):' actifs'):'Aucun satellite trouvé. Essayez un autre nom ou un autre pays.';
+  $('slh').querySelectorAll('button').forEach(b=>b.parentNode.setAttribute('aria-sort',b.dataset.k===k?slS>0?'ascending':'descending':'none')); $('slg').setAttribute('aria-rowcount',slL.length+1); $('slc').scrollTop=0; slPeint(); }
+function slPeint(){ if(slP)return; slP=requestAnimationFrame(()=>{ slP=null; const c=$('slc'),h=$('slh').offsetHeight,i0=Math.max(0,Math.floor((c.scrollTop-h)/SLH)-4),i1=Math.min(slL.length,i0+Math.ceil(c.clientHeight/SLH)+9); $('slv').style.height=slL.length*SLH+'px';
+  $('slv').replaceChildren(...slL.slice(i0,i1).map((o,j)=>{ const r=document.createElement('div'); r.className='sr'; r.setAttribute('role','row'); r.setAttribute('aria-rowindex',i0+j+2); r.style.top=(i0+j)*SLH+'px'; if(o.e.id===satId&&satPin>=0)r.classList.add('on');
+    const z=(t,k)=>{const s=document.createElement('span');s.setAttribute('role','cell');s.textContent=t||'–';if(k)s.className=k;r.append(s);return s;}; const a=z(''),b=document.createElement('button'),i=document.createElement('small'); b.textContent=o.n; i.textContent=o.t; i.style.color=SATG[o.e.g][1]; a.replaceChildren(b,i); b.onclick=()=>slVoir(o.e);
+    z(o.p); z(o.d&&slDate(o.d)); z(Math.round(o.a).toLocaleString('fr-FR')+' km','gd'); z(o.m>=60?Math.floor(o.m/60)+' h '+String(Math.floor(o.m%60)).padStart(2,'0'):Math.round(o.m)+' min','gd'); z(o.b&&o.b[0].toUpperCase()+o.b.slice(1),'gd'); z(o.s,'gd'); return r; })); }); }
+// montre sur le globe le satellite choisi, même s'il n'y est pas affiché d'habitude
+async function slVoir(e){ slFerme(); opt.sats=1; $('at').checked=true; save(); try{ await SAT.ouvrir(); }catch(x){return;} orbA.s=orbA.s||Promise.resolve(); SAT.pos(now); let i=SAT.el.findIndex(o=>o.id===e.id); if(i<0){SAT.invite(e);i=SAT.el.length-1;} satPin=i; satId=e.id; pin=null; if(!$('pm').hidden)moonPanel(false); if(!$('pi').hidden)issPanel(false); BRUIT.jouer('sat');
+  const b=SAT.pos(now),x=b[i*4],y=b[i*4+1],z=b[i*4+2],r=Math.hypot(x,y,z),loin=r-1>6; panneaux(); go(Math.asin(z/r)/R*(loin?.6:1),Math.atan2(y,x)/R+(loin?55:0),loin?HMAX:Math.max(2.6,(r-1)*1.55)); legK=''; dirty=true; infoT=0; }
+$('slb').onclick=slOpen; $('slx').onclick=slFerme; $('sl').onclick=e=>{if(e.target===$('sl'))slFerme();}; $('slc').onscroll=slPeint; addEventListener('resize',()=>{if(!$('sl').hidden)slPeint();});
+{ let t=0; $('slq').oninput=()=>{clearTimeout(t);t=setTimeout(slFiltre,120);}; $('slq').onkeydown=e=>{if(e.key==='Enter')e.target.blur();}; } $('slp').onchange=$('slt').onchange=slFiltre;
+$('slh').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(!k)return;if(k===slK)slS=-slS;else{slK=k;slS=k==='d'?-1:1;}slFiltre();};
 function info(){ panneaux(); if(ec)return;
   if(evF){ const d=evF.d; $('pn').textContent=d.n; $('p1').textContent=d.s; $('p2').hidden=false;$('p3').hidden=true; $('p2').textContent=!RELIEF.ok?'Chargement du relief…':evF.vu?'':(SOURIS?'Souris pour tourner, ZQSD ou flèches pour avancer':'Tournez au doigt, avancez à la manette'); return; }
   if(SYS.on){ $('pn').textContent='Système solaire'; $('p1').textContent=new Date(now).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}); $('p3').hidden=true; $('p2').hidden=!!SYS.sel; $('p2').textContent='Touchez une planète. '+(SYS.real?'Vraies distances, planètes grossies.':'Vraies directions, distances resserrées.'); if(SYS.sel)sysCard(SYS.sel); return; }
@@ -637,7 +661,7 @@ if(!DIRECT.on)$('aq').parentNode.hidden=$('sq').hidden=true;
 const POPS=[['bs','ps'],['bl','pl']];
 function close(){ if(!$('vs').hidden){$('vs').hidden=true;vsAv&&vsAv.focus&&vsAv.focus({preventScroll:true});} for(const [b,p] of POPS){$(p).hidden=true;$(b).setAttribute('aria-expanded',false);} if(document.activeElement===$('q'))$('q').blur(); }
 for(const [b,p] of POPS)$(b).onclick=()=>{ const o=$(p).hidden; close(); if(o){$(p).hidden=false;$(b).setAttribute('aria-expanded',true);if(p==='ps'){find();$('q').focus();}else {sources();$('pl').scrollTop=0;} BRUIT.jouer('ouvre');} };
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('vs').hidden){close();return;}close();$('fin').hidden=true;if(tour)endTour();else if(evF)evClose();else if(ec){$('eb').hidden?ecClose():epClose();}else if(SYS.on){SYS.sel?SYS.select(null):sysClose();}else if(CIEL.on)skyClose();else if(!$('pm').hidden)$('mx').click();else if(!$('pi').hidden)issPanel(false);else if(!$('mt').hidden)$('mtx').click();else if(!$('pt').hidden)$('ptx').click();}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('sl').hidden){slFerme();return;}if(!$('vs').hidden){close();return;}close();$('fin').hidden=true;if(tour)endTour();else if(evF)evClose();else if(ec){$('eb').hidden?ecClose():epClose();}else if(SYS.on){SYS.sel?SYS.select(null):sysClose();}else if(CIEL.on)skyClose();else if(!$('pm').hidden)$('mx').click();else if(!$('pi').hidden)issPanel(false);else if(!$('mt').hidden)$('mtx').click();else if(!$('pt').hidden)$('ptx').click();}});
 $('bh').onclick=()=>{close(); BRUIT.jouer('vole'); if(!$('pi').hidden)issPanel(false); if(!$('pm').hidden)moonPanel(false);pin=null;infoT=0;go(cam.la*.4+8,cam.lo,homeH);};
 for(const [i,k] of [['on','names'],['ob','borders'],['om','moon']])$(i).onchange=e=>{opt[k]=e.target.checked?1:0;dirty=true;if(k==='borders')borders();save();};
 for(const [i,k] of FXK)$(i).onchange=e=>{opt[k]=e.target.checked?1:0;fx&&fx.need();loadOrb();loadQ();dirty=true;infoT=0;save();};
@@ -663,7 +687,7 @@ async function borders(){ if(bLoad||!opt.borders)return; bLoad=true; try{ const 
 $('so').checked=BRUIT.on; $('so').onchange=e=>{BRUIT.set(e.target.checked);BRUIT.jouer('oui');};
 document.addEventListener('change',e=>{if(e.target.type==='checkbox'&&e.target.id!=='so')BRUIT.jouer(e.target.checked?'oui':'non');});
 let clicT=0; document.addEventListener('click',()=>{clicT=performance.now();},true);
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||b.closest('#gv,#vl,#fv,#vr,#zo')||tour&&b.id!=='tq')return;BRUIT.clicSi(/^(mx|ix|mtx|ptx|yx|fx|cx|gx)$/.test(b.id)?'ferme':'clic',clicT);});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||b.closest('#gv,#vl,#fv,#vr,#zo')||tour&&b.id!=='tq')return;BRUIT.clicSi(/^(mx|ix|mtx|ptx|slx|yx|fx|cx|gx)$/.test(b.id)?'ferme':'clic',clicT);});
 
 /* ---------- Boucle ---------- */
 let vrai=0,qK=0,last=0,liveT=0,slow=0,fast=0,heavy=0,wasBusy=false;

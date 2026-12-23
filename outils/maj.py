@@ -200,17 +200,13 @@ def station(old):
 
 def satellites(old):
     """Éléments orbitaux CelesTrak ; tirage fixe de 1 200 Starlink."""
-    if old and old.get('fiches') and NOW.timestamp() * 1000 - old['t'] < 20 * 36e5:
+    if old and old.get('cat') and NOW.timestamp() * 1000 - old['t'] < 20 * 36e5:
         return old
     L = lambda g: json.loads(get(f'https://celestrak.org/NORAD/elements/gp.php?GROUP={g}&FORMAT=json', n=2))
     s, vus, cat = [], set(), {}
     # identité : pays ou exploitant, date et base de lancement, état
-    for g in ('stations', 'science', 'weather', 'gps-ops', 'galileo', 'geo', 'starlink'):
-        try:
-            for x in json.loads(get(f'https://celestrak.org/satcat/records.php?GROUP={g}&FORMAT=json', n=2)):
-                cat[x['NORAD_CAT_ID']] = [x['OWNER'], x['LAUNCH_DATE'], x['LAUNCH_SITE'], x['OPS_STATUS_CODE']]
-        except Exception:
-            traceback.print_exc()
+    for x in json.loads(get('https://celestrak.org/satcat/records.php?GROUP=active&FORMAT=json', n=2)):
+        cat[x['NORAD_CAT_ID']] = [x['OWNER'], x['LAUNCH_DATE'], x['LAUNCH_SITE'], x['OPS_STATUS_CODE']]
 
     def add(g, x, n=None):
         if x['NORAD_CAT_ID'] in vus:
@@ -227,12 +223,19 @@ def satellites(old):
     for g, n in ((0, 'gps-ops'), (1, 'galileo'), (3, 'geo')):
         for x in L(n):
             add(g, x)
-    st = L('starlink'); random.seed(7); bons = [x for x in st if x['MEAN_MOTION'] < 15.7]
+    tous = L('active'); assert len(tous) > 10000
+    st = [x for x in tous if x['OBJECT_NAME'].startswith('STARLINK')]; random.seed(7); bons = [x for x in st if x['MEAN_MOTION'] < 15.7]
     for x in random.sample(bons, min(1200, len(bons))):
         add(2, x)
     assert len(s) > 1300
+    # catalogue complet des satellites actifs, chargé seulement quand on ouvre la liste
+    tir, s, fam = s, [], {x[9]: x for x in s}; vus.clear()
+    for x in tous:
+        f = fam.get(x['NORAD_CAT_ID'])
+        add(f[0] if f else 2 if x['OBJECT_NAME'].startswith('STARLINK') else 6, x, f and f[1])
+    ecrire('catalogue.json', '{"s":[\n', s); s = tir
     ecrire('sats.json', '{"src":"celestrak","starlink":%d,"s":[\n' % len(st), s)
-    return {'f': 'sats.json', 't': ms(NOW), 'starlink': len(st), 'fiches': int(len(cat) > 0)}
+    return {'f': 'sats.json', 't': ms(NOW), 'starlink': len(st), 'fiches': 1, 'cat': 'catalogue.json'}
 
 
 os.makedirs(OUT, exist_ok=True)
@@ -240,7 +243,7 @@ idx = {}
 if os.path.exists(OLD + '/donnees.json'):
     idx = json.load(open(OLD + '/donnees.json'))
     # la version précédente reste servie : un visiteur déjà sur la page la charge peut-être encore
-    for f in [idx.get('meteo', {}).get('dir'), idx.get('prev', {}).get('dir'), idx.get('mer', {}).get('f'), idx.get('iss', {}).get('f'), idx.get('sats', {}).get('f')]:
+    for f in [idx.get('meteo', {}).get('dir'), idx.get('prev', {}).get('dir'), idx.get('mer', {}).get('f'), idx.get('iss', {}).get('f'), idx.get('sats', {}).get('f'), idx.get('sats', {}).get('cat')]:
         if f and os.path.isdir(f'{OLD}/{f}'):
             shutil.copytree(f'{OLD}/{f}', f'{OUT}/{f}', dirs_exist_ok=True)
         elif f and os.path.exists(f'{OLD}/{f}'):
