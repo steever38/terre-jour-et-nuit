@@ -74,8 +74,8 @@ const CIEL=(()=>{
   cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===1){mv=0;t0=e.timeStamp;}else{mv=99;g0=two();}});
   cv.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];p[0]=e.clientX;p[1]=e.clientY;mv+=Math.hypot(dx,dy);const k=fov/W/pts.size; if(mv>8){body.classList.add('moving');az=(az-dx*k/Math.max(.25,Math.cos(al*R))+360)%360;al=Math.min(88,Math.max(8,al+dy*k));} if(pts.size===2){const g=two();fov=Math.min(110,Math.max(18,fov*g0/g));g0=g;} dirty=true;});
   const up=e=>{if(!pts.delete(e.pointerId))return;if(pts.size===2)g0=two();if(!pts.size){body.classList.remove('moving');if(e.type==='pointerup'&&mv<8&&e.timeStamp-t0<500)pickAt(e.clientX,e.clientY);}}; cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
-  cv.addEventListener('wheel',e=>{e.preventDefault();fov=Math.min(110,Math.max(18,fov*Math.exp(Math.max(-120,Math.min(120,e.deltaY))*.0015)));dirty=true;},{passive:false});
+  function zoom(f){ fov=Math.min(110,Math.max(18,fov*f));dirty=true; }
   cv.addEventListener('keydown',e=>{const k={ArrowLeft:[-6,0],ArrowRight:[6,0],ArrowUp:[0,5],ArrowDown:[0,-5]}[e.key];if(!k)return;az=(az+k[0]+360)%360;al=Math.min(88,Math.max(8,al+k[1]));dirty=true;e.preventDefault();});
   addEventListener('resize',()=>{if(on)size();});
-  return {open,close,draw,say,when,get on(){return on},get dirty(){return dirty},get sel(){return sel},get list(){return list},get view(){return {az,al,fov,obj,sunAl}}};
+  return {zoom,vue(){zoom(78/fov);},open,close,draw,say,when,get on(){return on},get dirty(){return dirty},get sel(){return sel},get list(){return list},get view(){return {az,al,fov,obj,sunAl}}};
 })();

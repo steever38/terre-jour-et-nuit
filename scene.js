@@ -1,7 +1,7 @@
 // Simulation de l'éclipse : 1 = vue de l'espace (schéma en relief), 2 = ciel vu du sol (positions réelles)
 const FS_SCN=`#version 300 es
 precision highp float; out vec4 o;
-uniform sampler2D tDay,tNight,tMoon; uniform vec2 ctr; uniform float un,al,tm,th,fr,rr; uniform vec2 mo; uniform int md;
+uniform sampler2D tDay,tNight,tMoon; uniform vec2 ctr; uniform float un,al,tm,th,fr,rr; uniform vec3 hz; uniform vec2 mo; uniform int md;
 const float PI=3.14159265;
 float h2(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 float h3(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
@@ -32,8 +32,9 @@ vec3 space(vec2 p){
   return c; }
 // Ciel de Louxor : le rayon du Soleil vaut 1
 vec3 sky(vec2 p){ p/=.36; float r=length(p),v=max(1.-fr,0.),px=1.5/(un*.36); vec2 dir=p/max(r,1e-3),q=p-mo; float dm=length(q);
-  float day=pow(v,.55); vec3 sk=mix(vec3(.004,.007,.022),mix(vec3(.10,.24,.55),vec3(.045,.14,.42),clamp(p.y*.12+.5,0.,1.)),day); sk+=vec3(.20,.085,.03)*exp(-(p.y+4.2)*(p.y+4.2)*.22)*(1.-day)*.5;
-  vec3 c=sk+stars(gl_FragCoord.xy,1.)*smoothstep(.12,.0,v);
+  // hz : hauteur de l'horizon (en rayons du Soleil), rougeur du Soleil bas, clarté du crépuscule
+  float day=pow(v,.55)*hz.z; vec3 sk=mix(vec3(.004,.007,.022),mix(vec3(.10,.24,.55),vec3(.045,.14,.42),clamp(p.y*.12+.5,0.,1.)),day); sk+=vec3(.20,.085,.03)*exp(-(p.y+4.2)*(p.y+4.2)*.22)*(1.-day)*.5; sk=mix(sk,mix(vec3(.62,.26,.09),vec3(.46,.34,.30),clamp((p.y-hz.x)*.07,0.,1.))*(.25+.75*day),hz.y*.8*smoothstep(0.,.05,hz.z));
+  vec3 c=sk+stars(gl_FragCoord.xy,1.)*smoothstep(.015,.0,v);
   float tot=smoothstep(.006,.0002,v);
   float m=clamp((rr-dm)/px+.5,0.,1.);
   // couronne : grandes plumes et filaments
@@ -41,12 +42,14 @@ vec3 sky(vec2 p){ p/=.36; float r=length(p),v=max(1.-fr,0.),px=1.5/(un*.36); vec
   float cor=(1.1*exp(-x*7.)+.62*exp(-x/len*1.7)*(.35+.9*b)*(.6+.8*f))*smoothstep(0.,.02,x+.02); c+=vec3(.86,.92,1.)*cor*tot*(1.-m);
   c+=vec3(1.,.16,.26)*smoothstep(.035,.0,abs(r-1.012))*(.25+1.6*smoothstep(.52,.72,fbm(vec3(dir*5.,1.))))*tot*(1.-m);
   // Soleil
-  float s=clamp((1.-r)/px+.5,0.,1.),lim=mix(.55,1.,sqrt(max(1.-r*r,0.))); vec3 su=vec3(1.,.86,.55)*lim*3.2;
-  c+=vec3(1.,.80,.50)*(.55*exp(-x*2.6)+.16*exp(-x*.7))*pow(v,.6);
+  float s=clamp((1.-r)/px+.5,0.,1.),lim=mix(.55,1.,sqrt(max(1.-r*r,0.))); vec3 su=mix(vec3(1.,.86,.55)*3.2,vec3(1.,.42,.12)*2.4,hz.y)*lim;
+  c+=mix(vec3(1.,.80,.50),vec3(1.,.45,.16),hz.y)*(.55*exp(-x*2.6)+.16*exp(-x*.7))*pow(v,.6)*smoothstep(-1.,1.,1.-hz.x);
   float mt=pow(textureLod(tMoon,vec2(.5+asin(clamp(q.x/rr,-1.,1.))/(2.*PI),.5-asin(clamp(q.y/rr,-1.,1.))/PI),1.).r,2.);
   c=mix(c,mix(sk,vec3(.006,.008,.014)+mt*.008,tot),m*max(step(r,1.+px),tot)); c=mix(c,su,s*(1.-m));
   // anneau de diamant
   float g=smoothstep(.0,.0012,v)*smoothstep(.03,.004,v); if(g>0.){ vec2 dp=p+normalize(mo+1e-5)*1.; float d=length(dp); c+=vec3(1.,.95,.86)*g*(2.6*exp(-d*9.)+.5*exp(-d*2.4)+1.1*exp(-abs(dp.y)*34.)*exp(-abs(dp.x)*2.6)+1.1*exp(-abs(dp.x)*34.)*exp(-abs(dp.y)*2.6)); }
+  // horizon : collines lointaines
+  if(hz.x>-9.){ float y=hz.x+.5*fbm(vec3(p.x*.33+4.,2.,5.))-.25+.05*vn(vec3(p.x*7.,1.,3.)); c=mix(c,vec3(.010,.013,.020)+vec3(.022,.018,.02)*day,clamp((y-p.y)/px+.5,0.,1.)); }
   return c; }
 void main(){ vec2 p=(gl_FragCoord.xy-ctr)/un; vec3 c=md==1?space(p):sky(p); c=pow(aces(c*.95),vec3(1./2.2))+(h2(gl_FragCoord.xy+.7)-.5)/255.; o=vec4(c,al); }`;
 const ECLIPSE=(()=>{
@@ -56,5 +59,25 @@ const ECLIPSE=(()=>{
     if(d<1+rr){ if(d<=Math.abs(rr-1))fr=rr>=1?1:rr*rr; else { const a=Math.acos((d*d+1-rr*rr)/(2*d)),b=Math.acos((d*d+rr*rr-1)/(2*d*rr)); fr=(a+rr*rr*b-.5*Math.sqrt((1+rr-d)*(d+1-rr)*(d-1+rr)*(d+1+rr)))/Math.PI; } } return {mo,rr,fr,d}; }
   let pk=0; const peak=()=>{ if(!pk){ let a=Date.UTC(2027,7,2,9,30),b=Date.UTC(2027,7,2,10,40); while(b-a>200){const x=a+(b-a)/3,y=b-(b-a)/3; seen(x).d<seen(y).d?b=y:a=x;} pk=(a+b)/2; } return pk; };
   const lerp=(P,x)=>{ let i=1; while(i<P.length-1&&x>P[i][0])i++; const [a,u]=P[i-1],[b,v]=P[i],k=Math.max(0,Math.min(1,(x-a)/(b-a))); return u+(v-u)*k; };
-  return {seen,peak,lerp};
+  // Observateur quelconque : l'image est droite pour lui (haut = zénith)
+  const nz=v=>{const l=Math.hypot(...v);return v.map(x=>x/l);},cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  function lieu(La,Lo){ const a=La*D,o=Lo*D,n=1/Math.sqrt(1-e2*Math.sin(a)**2)*6378.137/6371; return {la:La,lo:Lo,O:[n*Math.cos(a)*Math.cos(o),n*Math.cos(a)*Math.sin(o),n*(1-e2)*Math.sin(a)],U:[Math.cos(a)*Math.cos(o),Math.cos(a)*Math.sin(o),Math.sin(a)],E:[-Math.sin(o),Math.cos(o),0],N:[-Math.sin(a)*Math.cos(o),-Math.sin(a)*Math.sin(o),Math.cos(a)]}; }
+  function part(d,rr){ if(d>=1+rr)return 0; if(d<=Math.abs(rr-1))return rr>=1?1:rr*rr; const a=Math.acos((d*d+1-rr*rr)/(2*d)),b=Math.acos((d*d+rr*rr-1)/(2*d*rr)); return (a+rr*rr*b-.5*Math.sqrt((1+rr-d)*(d+1-rr)*(d-1+rr)*(d+1+rr)))/Math.PI; }
+  // alt : hauteur apparente du Soleil en degrés (réfraction comprise) ; az : direction, depuis le nord vers l'est ; hr : horizon, en rayons du Soleil
+  function vu(ms,L){ const {m,s}=MOON.at(ms),S=s.map((v,i)=>v-L.O[i]),M=m.map((v,i)=>v-L.O[i]),f=nz(S),r=nz(cr(f,L.U)),u=cr(r,f),z=dot(M,f),rs=695700/6371/Math.hypot(...S),mo=[dot(M,r)/z/rs,dot(M,u)/z/rs],rr=.2725/Math.hypot(...M)/rs,d=Math.hypot(...mo),h=Math.asin(dot(f,L.U))/D,alt=h>-2?h+1.02/Math.tan((h+10.3/(h+5.11))*D)/60:h; return {mo,rr,d,fr:part(d,rr),alt,az:(Math.atan2(dot(f,L.E),dot(f,L.N))/D+360)%360,hr:-alt*D/rs}; }
+  // l'éclipse vue d'un lieu : contacts c1 à c4, maximum t, et meilleur moment visible (Soleil levé) tv, fv ; null si elle n'y passe pas
+  function local(L,pk){ const g=t=>vu(t,L),H=36e5; let b=null; for(let t=pk-3.4*H;t<=pk+3.4*H;t+=H/6){const e=g(t);if(!b||e.d<b.d)b={d:e.d,t};} let a=b.t-H/6,z=b.t+H/6; while(z-a>400){const x=a+(z-a)/3,y=z-(z-a)/3;g(x).d<g(y).d?z=y:a=x;} const t=(a+z)/2,e=g(t); if(e.d>=1+e.rr)return null;
+    const bis=(p,q,k)=>{ for(let i=0;i<26;i++){const m=(p+q)/2;k(g(m))?q=m:p=m;} return (p+q)/2; }, dans=x=>x.d<1+x.rr, plein=x=>x.d<Math.abs(x.rr-1); const c1=bis(t-3.4*H,t,dans),c4=bis(t+3.4*H,t,dans),pl=plein(e),c2=pl?bis(t-H/5,t,plein):0,c3=pl?bis(t+H/5,t,plein):0;
+    let fv=0,tv=0; for(let i=0;i<=60;i++){const x=i===60?t:c1+(c4-c1)*i/59,v=g(x);if(v.alt>-.25&&v.fr>fv){fv=v.fr;tv=x;}}
+    let co=0,le=0; const A=x=>x.alt>0; if(A(g(c1))&&!A(g(c4)))co=bis(c4,c1,A); else if(!A(g(c1))&&A(g(c4)))le=bis(c1,c4,A);
+    return {t,c1,c2,c3,c4,fr:e.fr,tot:pl&&e.rr>=1,ann:pl&&e.rr<1,alt:e.alt,fv,tv,co,le}; }
+  // contour au sol de l'ombre totale (sg 1) ou de la pénombre (sg −1) : points sur la sphère, ou null hors de la Terre
+  function contour(ms,sg,n=48){ const {m,s}=MOON.at(ms),B=MOON.basis(m.map((v,i)=>v-s[i])),o=[]; for(let i=0;i<=n;i++){ const a=i/n*2*Math.PI,u=B.r.map((v,k)=>v*Math.cos(a)+B.u[k]*Math.sin(a)),p=m.map((v,k)=>v+.2725*u[k]),d=nz(p.map((v,k)=>v-s[k]-sg*109.2*u[k])),b=dot(p,d),q=b*b-dot(p,p)+1; o.push(q<0?null:p.map((v,k)=>v+d[k]*(-b-Math.sqrt(q)))); } return o; }
+  // bande de totalité (ou de l'anneau) : bord gauche, bord droit et centre, toutes les 2 minutes
+  function bande(pk){ const l=[]; let w=null; for(let t=pk-2.7*36e5;t<=pk+2.7*36e5;t+=3e4){ const c=MOON.shadow(t),c2=c&&MOON.shadow(t+3e3),v=x=>[Math.cos(x[0]*D)*Math.cos(x[1]*D),Math.cos(x[0]*D)*Math.sin(x[1]*D),Math.sin(x[0]*D)]; if(c&&c2){const a=v(c),b=v(c2);w=nz(cr(a,b.map((q,i)=>q-a[i])));} if(!w)continue;
+      const C=contour(t,1,60),n=60; let g=null,d=null,gm=-9,dm=9,k=0,o=[0,0,0]; for(let i=0;i<n;i++){const p=C[i];if(!p)continue;k++;o=o.map((q,z)=>q+p[z]);if(!C[(i+1)%n]||!C[(i+n-1)%n])continue;const e=dot(p,w);if(e>gm){gm=e;g=[p,i];}if(e<dm){dm=e;d=[p,i];}} if(!k)continue; // près du bord de la Terre, un des deux côtés peut manquer
+      const vrai=q=>{if(!q)return null;const a=C[(q[1]+1)%n],b=C[(q[1]+n-1)%n],e=dot(q[0],w);return (dot(a,w)-e)*(dot(b,w)-e)>=0?q[0]:null;}; l.push({t,c:c?v(c):nz(o),g:vrai(g),d:vrai(d)}); } return l; }
+  let tout=null; // toutes les éclipses de Soleil de 1950 à 2100
+  function liste(){ if(tout)return tout; const A=self.Astronomy; tout=[]; let e=A.SearchGlobalSolarEclipse(new Date(Date.UTC(1950,0,1))); while(e.peak.date<Date.UTC(2101,0,1)){tout.push({t:+e.peak.date,k:e.kind,la:e.latitude,lo:e.longitude});e=A.NextGlobalSolarEclipse(e.peak);} return tout; }
+  return {seen,peak,lerp,lieu,vu,local,contour,bande,liste};
 })();

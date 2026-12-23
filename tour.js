@@ -7,7 +7,6 @@
 // Après toute modification d'un texte, la voix (v/<id>.mp3 et voice.js) est à régénérer.
 const STORM=[[0,52,-47],[6,54,-44],[12,55,-43],[18,57,-35],[24,59,-28]];
 const stormAt=ms=>{const h=Math.max(0,Math.min(23.9,(ms-Date.UTC(2026,11,22))/36e5)),i=Math.floor(h/6),k=h/6-i,a=STORM[i],b=STORM[i+1];return [a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k];};
-const ECL=(()=>{let r=null;return ()=>r||(r=Array.from({length:40},(_,i)=>MOON.shadow(Date.UTC(2027,7,2,8,34)+i*5*6e4)).filter(Boolean));})();
 const VISITES=[
 {k:'terre',n:'La Terre',S:[
  {id:'0',n:'Bienvenue à bord',c:[18,10,'far'],v:.5,s:'earth',o:{aur:1},b:[
@@ -94,7 +93,7 @@ const VISITES=[
  {id:'21',n:'Éclipse totale du 2 août 2027',t:'2027-08-02T08:44Z',v:0,s:'eclipse',o:{},b:[
   {x:'Une éclipse totale, c’est un alignement parfait. La Lune passe devant le Soleil, et son ombre vient toucher la Terre.',sc:1,q:[.62,.07]},
   {x:'Le Soleil est environ 400 fois plus large que la Lune, mais aussi 400 fois plus loin. Vus d’ici, ils ont donc la même taille.',sc:1,q:[.07,-.12]},
-  {x:'Le 2 août 2027, cette ombre passera sur le sud de l’Espagne et le nord du Maroc, puis filera vers l’Égypte.',t:'2027-08-02T08:44Z',c:[32,14,1.5],w:[8.75,10],a:[{n:'Trajet de l’ombre',f:1,l:ECL},{n:'Louxor',c:[25.69,32.64],r:90}]},
+  {x:'Le 2 août 2027, cette ombre passera sur le sud de l’Espagne et le nord du Maroc, puis filera vers l’Égypte.',t:'2027-08-02T08:44Z',c:[31,17,1.6],w:[8.75,10.15]},
   {x:'À Louxor, la Lune grignotera le Soleil pendant plus d’une heure. Puis, un dernier éclat, et la nuit tombera en plein jour.',sc:2,q:[[0,-72],[.45,-22],[.75,-6],[.93,-3.35],[1,-3.1]]},
   {x:'Pendant plus de 6 minutes, on verra la couronne du Soleil. Ne regardez jamais une éclipse sans lunettes adaptées, sauf pendant ces minutes de totalité.',sc:2,q:[[0,-3.1],[.12,-2.4],[.7,2.6],[.8,3.2],[.88,4.2],[1,14]]}]},
  {id:'eo',n:'Retour sur Terre',c:[25,5,'far'],v:.4,s:'earth',o:{iss:1,aur:1},b:[

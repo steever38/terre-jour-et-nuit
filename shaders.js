@@ -2,7 +2,7 @@
 const FS_GLOBE = `#version 300 es
 precision highp float; precision highp sampler2DArray;
 out vec4 o;
-uniform vec3 ro, cR, cU, cF, sun; uniform vec2 ctr; uniform float foc, moonOn, night4;
+uniform vec3 ro, cR, cU, cF, sun; uniform vec2 ctr; uniform float foc, moonOn, night4; uniform float cla;
 uniform sampler2D tDay, tNight, tRel, tIdx;
 uniform sampler2DArray aDay, aNight, aHD, aNR; uniform sampler2D i2, i3;
 uniform sampler2D tM0,tM1,tSea; uniform int bgm; uniform float mxm,veil,gmst; uniform vec3 ramp[8];
@@ -103,7 +103,7 @@ void main(){
     float ec=mu>-.05?ecl(P):1.; vec3 St=sunT(P*1.0001)*3.3*ec; float dif=max(dot(n,sun),0.)*smoothstep(-.03,.06,mu);
     // ciel diffus : crépuscule bleuté
     vec3 amb=vec3(.10,.17,.30)*smoothstep(-.16,.35,mu)*smoothstep(-.16,.35,mu)*.9*mix(.12,1.,ec);
-    vec3 S=alb*(St*dif+amb);
+    vec3 S=alb*(St*dif+amb+cla);
     // reflet du Soleil sur l'eau
     vec3 hv=normalize(sun-rd); float nh=max(dot(P,hv),0.), a=.17*.17; float D=a/(PI*pow(nh*nh*(a-1.)+1.,2.));
     float fr=.02+.98*pow(1.-max(dot(hv,-rd),0.),5.);
@@ -155,4 +155,4 @@ const FS_LINE = `#version 300 es
 precision mediump float; in float v; out vec4 o;
 void main(){ if(v<0.) discard; o=vec4(vec3(.8,.82,.86)*.34*smoothstep(0.,.1,v),1.); }`;
 const FS_COPY = `#version 300 es
-precision mediump float; uniform sampler2D t; out vec4 o; void main(){ o=vec4(texelFetch(t,ivec2(gl_FragCoord.xy),0).rgb,1.); }`;
+precision highp float; uniform sampler2D t; uniform vec2 k,m; out vec4 o; void main(){ o=vec4(textureLod(t,min(gl_FragCoord.xy*k,m),0.).rgb,1.); }`;

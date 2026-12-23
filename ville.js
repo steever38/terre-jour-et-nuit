@@ -5,6 +5,10 @@ const DOUX=(()=>{ let t0=0,fr=-1; const o={pas:4, du:()=>performance.now()-t0>o.
   suite:()=>new Promise(r=>{ let fini=0; const g=ts=>{ if(fini)return; fini=1; clearTimeout(h); setTimeout(()=>{ if(ts===undefined||ts!==fr){fr=ts;t0=performance.now();} r(); },0); }, h=setTimeout(()=>g(),80); requestAnimationFrame(g); }),
   envoi:()=>o.pas<10||o.du()?o.suite():0,
   async img(u){ try{ const r=await fetch(u); if(!r.ok)throw 0; return await createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'}); } catch(e){ return new Promise((y,n)=>{const i=new Image();i.onload=()=>y(i);i.onerror=n;i.src=u;}); } },
+  // envois du globe : une seule file, une ou deux bandes par image
+  file:(()=>{ const q=[]; let on=0; const go=async()=>{ on=1; while(q.length){ await o.suite(); let n=0; while(q.length&&n<2&&!o.du()){ const [f,y,z]=q.shift(); n++; try{y(f());}catch(e){z(e);} } } on=0; }; return f=>new Promise((y,z)=>{q.push([f,y,z]);if(!on)go();}); })(),
+  // rectangle d'une image envoyé par bandes : pose(y, bande) copie la bande qui commence à la ligne y du rectangle
+  async bandes(im,x,y,w,h,pose){ const B=256; const l=[]; for(let k=0;k<h;k+=B)l.push(createImageBitmap(im,x,y+k,w,Math.min(B,h-k),{colorSpaceConversion:'none',premultiplyAlpha:'none'}).then(b=>o.file(()=>pose(k,b)).finally(()=>o.ferme(b)))); await Promise.all(l); },
   ferme(...l){ for(const i of l)if(i&&i.close)i.close(); },
   // rectangle [sx,sy,sw,sh] d'une image, mis à l'échelle w × h, en octets RVBA
   async pixels(im,w,h,s=[0,0,im.width,im.height]){ const B=96,c=document.createElement('canvas'),R=new Uint8Array(w*h*4);c.width=w;c.height=B;const x=c.getContext('2d',{willReadFrequently:true}); for(let y=0;y<h;y+=B){ if(o.du())await o.suite(); const n=Math.min(B,h-y); x.drawImage(im,...s,0,-y,w,h); R.set(x.getImageData(0,0,w,n).data,y*w*4); } return R; },
