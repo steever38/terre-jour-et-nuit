@@ -23,8 +23,8 @@ precision mediump float; uniform sampler2D t; out vec4 o; void main(){ ivec2 p=i
   const load=async id=>{ const a=at.get(id); if(a.length===2){ const m=image(a[0]); try{ return [await m.p,(a[1]&1)*1024,(a[1]>>1)*2048,()=>{m.n--;trie();}]; }catch(e){m.n--;throw e;} } const im=await createImageBitmap(new Blob([await bytes(id)],{type:'image/avif'}),O); return [im,0,0,()=>im.close()]; };
   // une tuile après l'autre : la texture de passage est partagée
   const pose=(i,[im,x,y,fin])=>{ const p=suite.then(async()=>{ try{ if(!aC)await DOUX.file(alloc);
-      await DOUX.bandes(im,x,y,1024,1024,(k,b)=>{gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,null);gl.bindTexture(gl.TEXTURE_2D_ARRAY,aC);gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,k,i,b.width,b.height,1,gl.RGBA,gl.UNSIGNED_BYTE,b);});
-      await DOUX.bandes(im,x,y+1024,1024,1024,(k,b)=>{gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.activeTexture(gl.TEXTURE15);gl.bindTexture(gl.TEXTURE_2D,tmp);gl.texSubImage2D(gl.TEXTURE_2D,0,0,k,gl.RGBA,gl.UNSIGNED_BYTE,b);}); await DOUX.file(()=>reunir(i)); } finally{ fin(); } }); suite=p.catch(()=>{}); return p; };
+      await DOUX.bandes(im,x,y,1024,1024,(k,b,w,h)=>{gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.activeTexture(gl.TEXTURE11);gl.bindTexture(gl.TEXTURE_2D,null);gl.bindTexture(gl.TEXTURE_2D_ARRAY,aC);gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,k,i,w,h,1,gl.RGBA,gl.UNSIGNED_BYTE,b);});
+      await DOUX.bandes(im,x,y+1024,1024,1024,(k,b,w,h)=>{gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.activeTexture(gl.TEXTURE15);gl.bindTexture(gl.TEXTURE_2D,tmp);gl.texSubImage2D(gl.TEXTURE_2D,0,0,k,w,h,gl.RGBA,gl.UNSIGNED_BYTE,b);}); await DOUX.file(()=>reunir(i)); } finally{ fin(); } }); suite=p.catch(()=>{}); return p; };
   function pump(){ for(const id of want){ if(busy>=4)return; if(tiles.has(id))continue; let i=slots.indexOf(null); if(i<0)i=slots.findIndex(s=>!want.includes(s)&&tiles.get(s).on); if(i<0)return;
       if(slots[i]!==null){const o=slots[i];tiles.delete(o);set(o,0,0);} slots[i]=id; const T={i,on:0,f:0}; tiles.set(id,T);busy++;
       load(id).then(L=>pose(i,L)).then(()=>{ T.on=1;cb(); })

@@ -90,7 +90,7 @@ function pump(){
     if(slots[i]!==null){ const old=slots[i]; tiles.delete(old); idx[old*4+1]=0; idxUp(); }
     slots[i]=k; const T={slot:i,on:0,f:0}; tiles.set(k,T); busy++;
     image('t/'+k+'.jpg').then(async im=>{ // moitié haute : jour, moitié basse : nuit
-      const pose=(u,t,f)=>(y,b)=>{gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(gl.TEXTURE_2D_ARRAY,t);gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,y,i,b.width,b.height,1,f,gl.UNSIGNED_BYTE,b);};
+      const pose=(u,t,f)=>(y,b,w,h)=>{ if(f===gl.RED){const r=new Uint8Array(w*h);for(let p=0;p<r.length;p++)r[p]=b[p*4];b=r;} gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(gl.TEXTURE_2D_ARRAY,t);gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,y,i,w,h,1,f,gl.UNSIGNED_BYTE,b);};
       await DOUX.bandes(im,0,0,1024,1024,pose(5,TX.aD,gl.RGBA)); await DOUX.bandes(im,0,1024,1024,1024,pose(6,TX.aN,gl.RED));
       im.close&&im.close(); T.on=1; idx[k*4]=i; dirty=true;
     }).catch(()=>{ slots[i]=null; setTimeout(()=>tiles.delete(k),5000); }).finally(()=>{busy--;pump();});
