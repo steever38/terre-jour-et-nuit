@@ -163,7 +163,7 @@ const VISITES=[
 ]},
 {k:'monuments',n:'Les monuments',S:[
  {id:'mn',n:'Monuments du monde',c:[30,15,'far'],v:.4,s:'earth',o:{},b:[
-  {x:'Cinq monuments célèbres, modélisés en 3D à leur vraie taille, dans leur vrai décor.',r:3}]},
+  {x:'Six monuments célèbres, modélisés en 3D à leur vraie taille, dans leur vrai décor.',r:3}]},
  {id:'te',n:'La tour Eiffel',t:'2026-06-21T10:00Z',c:[48.858,2.294,0.05],v:0,s:'city',o:{},b:[
   {x:'La tour Eiffel, 330 m avec ses antennes. Construite en deux ans pour l’Exposition universelle de 1889, elle devait être démontée vingt ans plus tard.',sc:3,l:'te',e:[[345,12,1.15],[318,9,.62]],h:[.13,.16]},
   {x:'Elle compte 18 000 pièces de fer et 2,5 millions de rivets. La nuit, 20 000 ampoules la font scintiller au début de chaque heure.',sc:3,l:'te',e:[[318,9,.62],[262,14,.5]],h:[.16,.15],nt:1}]},
@@ -176,6 +176,9 @@ const VISITES=[
  {id:'cl',n:'Le Colisée',t:'2026-06-21T09:00Z',c:[41.89,12.492,0.05],v:0,s:'city',o:{},b:[
   {x:'Le Colisée, à Rome, ouvert en l’an 80. Il mesure 188 m de long et pouvait accueillir environ 50 000 spectateurs.',sc:3,l:'cl',e:[[352,20,.62],[28,9,.30]],h:[.016,.020]},
   {x:'Sous l’arène, des couloirs et des monte-charges faisaient surgir les gladiateurs et les animaux. Une partie du mur s’est effondrée lors d’un tremblement de terre, en 1349.',sc:3,l:'cl',e:[[150,30,.34],[205,37,.19]],h:[.01,.002]}]},
+ {id:'cr',n:'Le Christ Rédempteur',t:'2026-06-21T15:00Z',c:[-22.952,-43.21,0.05],v:0,s:'ocean',o:{},b:[
+  {x:'Le Christ Rédempteur, à Rio de Janeiro, au Brésil. La statue mesure 30 m de haut, au sommet du Corcovado, à 710 m d’altitude.',sc:3,l:'ri',e:[[95,6,.11],[52,9,.075]],at:[-22.95191,-43.21048]},
+  {x:'Inaugurée en 1931 après neuf ans de travaux, elle ouvre les bras sur 28 m, face à la ville, au Pain de Sucre et à la baie.',sc:3,l:'ri',e:[[52,9,.075],[268,13,.30]],at:[-22.95191,-43.21048]}]},
  {id:'sl',n:'La statue de la Liberté',t:'2026-06-21T15:00Z',c:[40.689,-74.044,0.05],v:0,s:'ocean',o:{},b:[
   {x:'La statue de la Liberté, à New York : 46 m, et 93 m avec son socle. C’est un cadeau de la France, inauguré en 1886.',sc:3,l:'sl',e:[[238,9,.62],[208,5,.24]],h:[.055,.058]},
   {x:'Sa peau de cuivre ne fait que 2,4 mm d’épaisseur et elle est devenue verte avec le temps. Son squelette de fer a été conçu par Gustave Eiffel.',sc:3,l:'sl',e:[[178,5,.16],[148,3,.045]],h:[.066,.074]}]},
