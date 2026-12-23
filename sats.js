@@ -35,9 +35,12 @@ const SAT=(()=>{
   // jeu du récit (local) et jeu du direct : on prend celui dont la date est la plus proche
   const both=(a,k)=>Promise.all([J(a),DIRECT.idx().then(d=>d&&d[k]?J(DIRECT.base+d[k].f).then(o=>{o.maj=d[k].t;return o;}):null).catch(()=>null)]).then(r=>r.filter(Boolean));
   const loadISS=()=>both('iss.json','iss').then(l=>{IS=l;iss=l[l.length-1];});
-  const load=()=>both('sats.json','sats').then(l=>{ ES=l.map(d=>{const e=d.s.map(r=>({g:r[0],n:r[1],e:[r[3],r[4],r[5],r[6],r[7],r[8],r[2]]}));return {t:Math.max(...d.s.slice(0,40).map(r=>r[2])),el:e,nb:d.starlink};}); const n=Math.max(...ES.map(o=>o.el.length)); for(const o of ES)while(o.el.length<n)o.el.push(o.el[o.el.length-1]); src=l[0].src; el=ES[ES.length-1].el; buf=new Float32Array(n*4); tb=new Float32Array(n*8); });
+  const load=()=>both('sats.json','sats').then(l=>{ ES=l.map(d=>{const e=d.s.map(r=>({g:r[0],n:r[1].replace(/ +/g,' '),e:[r[3],r[4],r[5],r[6],r[7],r[8],r[2]],id:r[9]||r[1],f:r.slice(10)}));return {t:Math.max(...d.s.slice(0,40).map(r=>r[2])),el:e,nb:d.starlink};}); const n=Math.max(...ES.map(o=>o.el.length)); for(const o of ES)while(o.el.length<n)o.el.push(o.el[o.el.length-1]); src=l[0].src; el=ES[ES.length-1].el; buf=new Float32Array(n*4); tb=new Float32Array(n*8); });
+  // un satellite : altitude, vitesse par rapport au centre de la Terre, durée d'un tour, et son trajet sur un tour
+  function info(i,ms){ const e=el[i].e,p=kep(e,ms),a=kep(e,ms-500),b=kep(e,ms+500),r=Math.hypot(...p)*6371,s=p[2]*6371/r; return {km:r-ER*(1-s*s/298.257),v:Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])*6371*3600,tour:1440/e[5]}; }
+  function tourDe(i,ms){ const e=el[i].e,T=864e5/e[5],g=gst(ms); return Array.from({length:161},(_,k)=>spin(kep(e,ms+T*(k/160-1)),g)); }
   const last=()=>{const i=IS[IS.length-1],s=ES[ES.length-1];return {i0:i&&i.t0,i1:i&&i.t0+i.s[i.s.length-1][0]*1000,s:s&&s.t,nb:s&&s.nb};};
-  return {issAt,issInfo,ring,lit,pos,trails,rings,loadISS,load,last,get el(){return el},get src(){return src},get iss(){return !!iss}};
+  return {info,tourDe,issAt,issInfo,ring,lit,pos,trails,rings,loadISS,load,last,get el(){return el},get src(){return src},get iss(){return !!iss}};
 })();
 // Dessin de la station (vue de dessus), u = taille
 function drawISS(x,u,sunlit){ const g=sunlit?['#f3efe6','#d99a3c','#8a5a1e','#c9ced6']:['#7d8492','#5a4a35','#3a2f22','#626a78']; x.lineJoin='miter';

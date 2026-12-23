@@ -1,4 +1,4 @@
-"""Prépare les données en direct de la page : météo, courants, Station spatiale, satellites.
+"""Prépare les données en direct de la page : météo, prévisions par lieu, courants, Station spatiale, satellites.
 Usage : python maj.py <sortie> <ancien>. Chaque partie qui échoue garde l'ancienne version."""
 import datetime as D, json, os, random, re, shutil, sys, tarfile, traceback, urllib.request as R
 from concurrent.futures import ThreadPoolExecutor
@@ -40,9 +40,9 @@ def meteo(old):
     else:
         raise RuntimeError('aucune prévision disponible')
     d = f'm{t:%Y%m%d%H}'
-    if old and old['dir'] == d and os.path.isdir(f'{OUT}/{d}'):
+    if old and old['dir'] == d and old.get('nuages') and os.path.isdir(f'{OUT}/{d}'):
         return old
-    keys = [':UGRD:10 m above', ':VGRD:10 m above', ':TMP:2 m above', ':PRATE:surface', ':CPRAT:surface']
+    keys = [':UGRD:10 m above', ':VGRD:10 m above', ':TMP:2 m above', ':PRATE:surface', ':CPRAT:surface', ':TCDC:entire atmosphere:']
 
     def pas(f):
         u = base(t) + '%03d' % f
@@ -61,15 +61,80 @@ def meteo(old):
     with ThreadPoolExecutor(8) as p:
         S = list(p.map(pas, fs))
     if S[0][3].max() == 0:
-        S[0][3:] = S[1][3:]
+        S[0][3:5] = S[1][3:5]
+    if S[0][5].max() == 0:
+        S[0][5] = S[1][5]
     os.makedirs(f'{OUT}/{d}', exist_ok=True)
     q = lambda x: np.clip(np.round(x), 0, 255).astype(np.uint8)
-    for i, (u, v, k, pr, cp) in enumerate(S):
+    for i, (u, v, k, pr, cp, nu) in enumerate(S):
         assert 180 < k.min() and k.max() < 335 and np.hypot(u, v).max() < 90
         a = np.dstack([q((k - 273.15 + 70) * 2), q((v + 40) / 80 * 255), q((u + 40) / 80 * 255)])
-        b = np.dstack([q(pr * 0), q(np.sqrt(cp * 3600 / 20) * 255), q(np.sqrt(pr * 3600 / 20) * 255)])
+        b = np.dstack([q(nu * 2.55), q(np.sqrt(cp * 3600 / 20) * 255), q(np.sqrt(pr * 3600 / 20) * 255)])
         cv2.imwrite(f'{OUT}/{d}/{i}.png', np.vstack([a, b]), PNG)
-    return {'dir': d, 't0': ms(t), 'step': 6, 'n': len(fs)}
+    return {'dir': d, 't0': ms(t), 'step': 6, 'n': len(fs), 'nuages': 1}
+
+
+def previsions(old):
+    """Prévision NOAA GFS à un demi-degré, toutes les 3 h pendant 5 jours, découpée en cases de 10 degrés :
+    le téléphone ne charge que la case du lieu touché. Trois étages : température, pluie, nuages ; vent, direction, orage ; altitude du modèle (premier pas seulement).
+    Deux calculs par jour, valeurs arrondies à ce que la page affiche, pour que le tout reste léger."""
+    import eccodes as E
+    t = NOW.replace(hour=NOW.hour // 12 * 12, minute=0, second=0, microsecond=0)
+    base = lambda c: f'{GFS}gfs.{c:%Y%m%d}/{c:%H}/atmos/gfs.t{c:%H}z.pgrb2.0p50.f'
+    for _ in range(3):
+        try:
+            get(base(t) + '120.idx', n=1); break
+        except Exception:
+            t -= D.timedelta(hours=12)
+    else:
+        raise RuntimeError('aucune prévision disponible')
+    d = f'p{t:%Y%m%d%H}'
+    if old and old['dir'] == d and old.get('villes') and os.path.isdir(f'{OUT}/{d}'):
+        return old
+    keys = [r':TMP:2 m above', r':APCP:surface:0-', r':TCDC:entire atmosphere:(anl|\d+ hour fcst)', r':UGRD:10 m above', r':VGRD:10 m above', r':CPRAT:surface:(anl|\d+ hour fcst)', r':HGT:surface:']
+
+    def pas(f):
+        u = base(t) + '%03d' % f
+        idx = get(u + '.idx').decode().split('\n')[:-1]; o = []
+        for k in keys:
+            l = [i for i, l in enumerate(idx) if re.search(k, l)]
+            if not l or k.startswith(':HGT') and f:
+                o.append(np.zeros((361, 720), np.float32)); continue
+            i = l[-1]; a, b = int(idx[i].split(':')[1]), idx[i + 1].split(':')[1] if i + 1 < len(idx) else ''
+            g = E.codes_new_from_message(get(u, {'Range': f'bytes={a}-{int(b) - 1 if b else ""}'}))
+            v = E.codes_get_values(g).reshape(361, 720).astype(np.float32)
+            assert E.codes_get(g, 'latitudeOfFirstGridPointInDegrees') == 90
+            E.codes_release(g); o.append(np.roll(v, 360, 1))
+        return o
+    fs = list(range(0, 121, 3))
+    with ThreadPoolExecutor(8) as p:
+        S = np.array(list(p.map(pas, fs)))  # pas de temps, grandeur, latitude, longitude
+    assert 180 < S[:, 0].min() and S[:, 0].max() < 335 and S[:, 6].max() > 4000
+    S[1:, 1] = np.maximum(np.diff(S[:, 1], axis=0), 0)  # cumul depuis le début : on garde la pluie des 3 dernières heures
+    S[0, 1] = S[1, 1]; S[0, 5] = S[1, 5]
+    if S[0, 2].max() == 0:
+        S[0, 2] = S[1, 2]
+    q = lambda x: np.clip(np.round(x), 0, 255).astype(np.uint8)
+    h = np.zeros(S[:, 0].shape, int); h[0] = np.round(S[0, 6] + 500).clip(0, 65535)
+    T, P, N, U, V, C = (S[:, i] for i in range(6)); o = np.zeros(T.shape, np.uint8)
+    P = np.where(P < .1, 0, np.round(np.sqrt(np.minimum(P, 90)) * 10) * 2)  # racine de la pluie en 3 h, zéro sous 0,1 mm
+    Z = np.stack([np.stack([q(np.round(N / 10) * 20), q(P), q(np.round(T - 273.15 + 70) * 2)], -1),
+                  np.stack([q((C * 3600 > 1.5) * 200), q(np.round(np.degrees(np.arctan2(-U, -V)) % 360 / 22.5) % 16 * 15), q(np.hypot(U, V)) * 4], -1),
+                  np.stack([o, q(h % 256), q(h // 256)], -1)])
+    Z = np.concatenate([Z, Z[:, :, :, :1]], 3)  # le méridien 180 des deux côtés
+    os.makedirs(f'{OUT}/{d}', exist_ok=True)
+    for y in range(18):
+        for x in range(36):
+            c = Z[:, :, y * 20:y * 20 + 21, x * 20:x * 20 + 21]  # étage, temps, latitude, longitude, couleur
+            cv2.imwrite(f'{OUT}/{d}/{y}_{x}.png', c.transpose(0, 2, 1, 3, 4).reshape(63, -1, 3), PNG)
+    # température de chaque ville de la carte, corrigée de son altitude (6,5 °C par km) : une colonne par ville, une ligne par pas
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'cities.json'), encoding='utf8') as f:
+        c = json.load(f)
+    y = np.array([(90 - x[1]) * 2 for x in c]); x = np.array([(x[2] + 180) * 2 % 720 for x in c]); a = np.array([x[9] for x in c])
+    y0 = np.minimum(y.astype(int), 359); x0 = x.astype(int) % 720; x1 = (x0 + 1) % 720; fx = x - x.astype(int); fy = y - y0
+    pt = lambda g: (g[..., y0, x0] * (1 - fx) + g[..., y0, x1] * fx) * (1 - fy) + (g[..., y0 + 1, x0] * (1 - fx) + g[..., y0 + 1, x1] * fx) * fy
+    cv2.imwrite(f'{OUT}/{d}/villes.png', q((pt(T) - 273.15 + (pt(S[0, 6]) - a) * .0065 + 70) * 2), PNG)
+    return {'dir': d, 't0': ms(t), 'step': 3, 'n': len(fs), 'villes': len(c)}
 
 
 def mer(old):
@@ -135,16 +200,23 @@ def station(old):
 
 def satellites(old):
     """Éléments orbitaux CelesTrak ; tirage fixe de 1 200 Starlink."""
-    if old and NOW.timestamp() * 1000 - old['t'] < 20 * 36e5:
+    if old and old.get('fiches') and NOW.timestamp() * 1000 - old['t'] < 20 * 36e5:
         return old
     L = lambda g: json.loads(get(f'https://celestrak.org/NORAD/elements/gp.php?GROUP={g}&FORMAT=json', n=2))
-    s, vus = [], set()
+    s, vus, cat = [], set(), {}
+    # identité : pays ou exploitant, date et base de lancement, état
+    for g in ('stations', 'science', 'weather', 'gps-ops', 'galileo', 'geo', 'starlink'):
+        try:
+            for x in json.loads(get(f'https://celestrak.org/satcat/records.php?GROUP={g}&FORMAT=json', n=2)):
+                cat[x['NORAD_CAT_ID']] = [x['OWNER'], x['LAUNCH_DATE'], x['LAUNCH_SITE'], x['OPS_STATUS_CODE']]
+        except Exception:
+            traceback.print_exc()
 
     def add(g, x, n=None):
         if x['NORAD_CAT_ID'] in vus:
             return
         vus.add(x['NORAD_CAT_ID']); e = D.datetime.fromisoformat(x['EPOCH']).replace(tzinfo=UTC)
-        s.append([g, n or x['OBJECT_NAME'].strip(), ms(e), round(x['INCLINATION'], 4), round(x['RA_OF_ASC_NODE'], 4), round(x['ECCENTRICITY'], 7), round(x['ARG_OF_PERICENTER'], 4), round(x['MEAN_ANOMALY'], 4), round(x['MEAN_MOTION'], 8)])
+        s.append([g, n or x['OBJECT_NAME'].strip(), ms(e), round(x['INCLINATION'], 4), round(x['RA_OF_ASC_NODE'], 4), round(x['ECCENTRICITY'], 7), round(x['ARG_OF_PERICENTER'], 4), round(x['MEAN_ANOMALY'], 4), round(x['MEAN_MOTION'], 8), x['NORAD_CAT_ID']] + cat.get(x['NORAD_CAT_ID'], []))
     for x in L('stations'):
         if 'TIANHE' in x['OBJECT_NAME']:
             add(4, x, 'Station chinoise Tiangong')
@@ -160,7 +232,7 @@ def satellites(old):
         add(2, x)
     assert len(s) > 1300
     ecrire('sats.json', '{"src":"celestrak","starlink":%d,"s":[\n' % len(st), s)
-    return {'f': 'sats.json', 't': ms(NOW), 'starlink': len(st)}
+    return {'f': 'sats.json', 't': ms(NOW), 'starlink': len(st), 'fiches': int(len(cat) > 0)}
 
 
 os.makedirs(OUT, exist_ok=True)
@@ -168,17 +240,19 @@ idx = {}
 if os.path.exists(OLD + '/donnees.json'):
     idx = json.load(open(OLD + '/donnees.json'))
     # la version précédente reste servie : un visiteur déjà sur la page la charge peut-être encore
-    for f in [idx.get('meteo', {}).get('dir'), idx.get('mer', {}).get('f'), idx.get('iss', {}).get('f'), idx.get('sats', {}).get('f')]:
+    for f in [idx.get('meteo', {}).get('dir'), idx.get('prev', {}).get('dir'), idx.get('mer', {}).get('f'), idx.get('iss', {}).get('f'), idx.get('sats', {}).get('f')]:
         if f and os.path.isdir(f'{OLD}/{f}'):
             shutil.copytree(f'{OLD}/{f}', f'{OUT}/{f}', dirs_exist_ok=True)
         elif f and os.path.exists(f'{OLD}/{f}'):
             shutil.copy(f'{OLD}/{f}', OUT)
 rate = 0
-for nom, f in (('meteo', meteo), ('iss', station), ('sats', satellites), ('mer', mer)):
+for nom, f in (('meteo', meteo), ('prev', previsions), ('iss', station), ('sats', satellites), ('mer', mer)):
+    if len(sys.argv) > 3 and nom not in sys.argv[3:]:
+        continue
     try:
         idx[nom] = f(idx.get(nom)); print(nom, idx[nom], flush=True)
     except Exception:
         rate += 1; traceback.print_exc()
 idx['maj'] = ms(NOW)
 json.dump(idx, open(OUT + '/donnees.json', 'w'))
-sys.exit(1 if rate == 4 else 0)
+sys.exit(1 if rate == 5 else 0)

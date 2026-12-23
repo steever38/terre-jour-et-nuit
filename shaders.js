@@ -37,6 +37,11 @@ void atmo(vec3 rd,float t0,float t1,out vec3 L,out vec3 T,float j){
 }
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 vec3 aces(vec3 x){return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.);}
+// lecture lissée (B-spline cubique) des grilles météo à 1 degré
+vec4 lisse(sampler2D t,vec2 g){ vec2 s=vec2(360.,362.),e=g*s-.5,f=fract(e),i=e-f,f2=f*f,f3=f2*f,w0=(1.-3.*f+3.*f2-f3)/6.,w1=(4.-6.*f2+3.*f3)/6.,w3=f3/6.,w2=1.-w0-w1-w3,a=w0+w1,b=w2+w3,p=(i-.5+w1/a)/s,q=(i+1.5+w3/b)/s;
+  return (textureLod(t,p,0.)*a.x+textureLod(t,vec2(q.x,p.y),0.)*b.x)*a.y+(textureLod(t,vec2(p.x,q.y),0.)*a.x+textureLod(t,q,0.)*b.x)*b.y; }
+float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float nug(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 vec3 rmp(float x){ x=clamp(x,0.,.999)*7.; int i=int(x); return mix(ramp[i],ramp[min(i+1,7)],fract(x)); }
 float vn(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); vec2 e=vec2(0,1);
   #define H3(o) fract(sin(dot(i+o,vec3(127.1,311.7,74.7)))*43758.5453)
@@ -126,6 +131,9 @@ void main(){
     if(bgm==1){ float T=mix(textureLod(tM0,g,0.).b,textureLod(tM1,g,0.).b,mxm)*127.5-70.; r=rmp((T+40.)/85.); k=.62; }
     else if(bgm==2){ vec2 h=vec2((lo+180.)/360.,(90.-la)/180.); float T=textureLod(tSea,h,0.).b*37.5-3.; r=rmp((T+2.)/34.); k=.72*smoothstep(.35,.65,textureLod(tRel,h,0.).b); }
     else if(bgm==3){ g.y=min(g.y,.4985)+.5; float a=mix(textureLod(tM0,g,0.).r,textureLod(tM1,g,0.).r,mxm); r=rmp(a*1.15-.1); k=smoothstep(.07,.26,a)*.85; }
+    // nuages prévus (données à 1 degré, grain ajouté pour l'aspect), pluie en couleur par-dessus
+    else if(bgm==4){ g.y=min(g.y,.4985)+.5; vec4 a=mix(lisse(tM0,g),lisse(tM1,g),mxm); vec3 q=(P+40.)*18.; float n=nug(q)*.5+nug(q*2.3+7.)*.3+nug(q*5.1+3.)*.2; if(dot(ro,ro)<4.) n+=((nug(q*13.)-.5)*.34+(nug(q*31.)-.5)*.2)*smoothstep(4.,1.8,dot(ro,ro)); float c=a.b+(n-.5)*.75*smoothstep(.02,.4,a.b);
+      float ka=smoothstep(.30,.95,c)*.86*mix(.5,1.,smoothstep(-.12,.2,dot(P,sun))), kr=smoothstep(.10,.30,a.r)*.85; r=mix(vec3(.90,.93,.97),rmp(a.r*1.15-.1),kr); k=max(ka,kr); }
     float dl=.42+.58*smoothstep(-.12,.2,dot(P,sun)); r=pow(r,vec3(2.2))*dl; col=mix(col,mix(col*veil,r+col*.12,k),cov); }
   // lueur d'airglow, très fine
   if(b<0.){ float hh=dm-1.; float s=dot(normalize(ro-rd*b),sun); col+=vec3(.10,.30,.16)*.10*exp(-pow((hh-.0155)/.0022,2.))*smoothstep(.1,-.2,s)*step(0.,hh); }

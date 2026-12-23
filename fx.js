@@ -107,20 +107,22 @@ function makeFX(gl,prog,opt,pick,tick){
   const big=innerWidth>700,F={}; let planes=null,bolts=[],boltAcc=0; const bA=new Float32Array(64*4),bV=gl.createVertexArray(),bB=gl.createBuffer();
   gl.bindVertexArray(bV);gl.bindBuffer(gl.ARRAY_BUFFER,bB);gl.bufferData(gl.ARRAY_BUFFER,bA.byteLength,gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0);gl.bindVertexArray(null);
   let ask={};
-  function need(){ const J=u=>fetch(u).then(r=>{if(!r.ok)throw Error(u);return r.json()});
-    if(!ask.m&&(opt.wind||opt.bolts||opt.bg===1||opt.bg===3)){ask.m=1;const put=(m,base,live)=>{sets.push({...m,base,live,fr:new Map()});tick();}; J('met/meta.json').then(m=>put(m,'met/',false)).catch(()=>ask.m=0); DIRECT.idx().then(d=>d&&d.meteo&&put(d.meteo,DIRECT.base+d.meteo.dir+'/',true));}
+  function need(tout){ const J=u=>fetch(u).then(r=>{if(!r.ok)throw Error(u);return r.json()});
+    if(!ask.m&&(opt.wind||opt.bolts||opt.bg===1||opt.bg>=3||tout)){ask.m=1;const put=(m,base,live)=>{sets.push({...m,base,live,fr:new Map()});tick();}; J('met/meta.json').then(m=>put(m,'met/',false)).catch(()=>ask.m=0); DIRECT.idx().then(d=>d&&d.meteo&&put(d.meteo,DIRECT.base+d.meteo.dir+'/',true));}
     if(!ask.s&&(opt.cur||opt.bg===2)){ask.s=1;DIRECT.idx().then(d=>d&&d.mer?grid(DIRECT.base+d.mer.f).then(g=>{g.t=d.mer.t;return g;}).catch(()=>grid('met/sea.png')):grid('met/sea.png')).then(g=>{sea=g;tick();}).catch(()=>ask.s=0);}
     if(!ask.p&&opt.planes){ask.p=1;J('routes.json').then(r=>{ const a=new Float32Array(r.length*8),v=(la,lo)=>[Math.cos(la*R)*Math.cos(lo*R),Math.cos(la*R)*Math.sin(lo*R),Math.sin(la*R)];
       r.forEach((q,i)=>{const x=v(q[0],q[1]),y=v(q[2],q[3]),w=Math.acos(Math.max(-1,Math.min(1,x[0]*y[0]+x[1]*y[1]+x[2]*y[2])));a.set([...x,...y,Math.random(),Math.round(720/(w*6371/850+.4))],i*8);});
       const va=gl.createVertexArray();gl.bindVertexArray(va);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,a,gl.STATIC_DRAW);[[0,3,0],[1,3,12],[2,2,24]].forEach(([l,n,o])=>{gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,n,gl.FLOAT,false,32,o);gl.vertexAttribDivisor(l,1);});gl.bindVertexArray(null);planes={va,n:r.length}; }).catch(()=>ask.p=0);} }
   return {
     need,time,wind:(a,b)=>[...wind(a,b)],cur:(a,b)=>[...cur(a,b)],
-    air:(la,lo)=>A?A.g.d[(Math.round(90-la)*360+Math.round(lo+180+360)%360)*4+2]/2-70:null,
+    air:(la,lo)=>{ if(!A)return null; const x=((lo+180)%360+360)%360,y=90-la,x0=x|0,y0=Math.min(179,y|0),fx=x-x0,fy=y-y0,x1=(x0+1)%360,f=g=>(g[(y0*360+x0)*4+2]*(1-fx)+g[(y0*360+x1)*4+2]*fx)*(1-fy)+(g[(y0*360+360+x0)*4+2]*(1-fx)+g[(y0*360+360+x1)*4+2]*fx)*fy; return (f(A.g.d)*(1-mix)+f(B.g.d)*mix)/2-70; },
+    // pluie en mm sur 3 h et nuages en %, au point de grille le plus proche
+    ciel:(la,lo)=>{ if(!A)return null; const i=((181+Math.round(90-la))*360+Math.round(lo+540)%360)*4,g=(mix<.5?A:B).g.d; return {p:(g[i]/255)**2*60,O:(g[i+1]/255)**2*20>1.5,N:g[i+2]/2.55}; },
     water:(la,lo)=>{if(!sea)return null;const i=(Math.min(719,(90-la)*4|0)*1440+(((lo+180)*4|0)%1440))*4;return sea.d[i]?sea.d[i+2]/6.8-3:null},
     get active(){return !!(opt.wind||opt.cur||opt.planes||opt.aur||opt.bolts)}, get out(){return out}, get meta(){return meta}, get seaT(){return sea&&sea.t||Date.UTC(2026,11,22)}, get ready(){return !!A}, get sea(){return !!sea},
     slower(){dens=Math.max(.3,dens*.75)},
     bind(u){ const b=(i,t)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);}; const m=opt.bg===2?(sea?2:0):opt.bg&&A?opt.bg:0; b(7,A?A.g.tex:blank);b(8,B?B.g.tex:blank);b(4,sea?sea.tex:blank);
-      gl.uniform1i(u.bgm,m);gl.uniform1f(u.mxm,mix);gl.uniform3fv(u['ramp[0]'],RGB[['air','air','sea','rain'][m]]);gl.uniform1f(u.veil,(opt.wind&&A||opt.cur&&sea)?.8:1); },
+      gl.uniform1i(u.bgm,m);gl.uniform1f(u.mxm,mix);gl.uniform3fv(u['ramp[0]'],RGB[['air','air','sea','rain','rain'][m]]);gl.uniform1f(u.veil,(opt.wind&&A||opt.cur&&sea)?.8:1); },
     draw(C,dt,cu,s,rate){ clock=(clock+dt/1000)%3600; hrs=(hrs+dt/1000*Math.min(1,Math.max(.05,rate/3600)))%720;
       gl.enable(gl.BLEND);
       if(opt.aur){gl.blendFunc(gl.ONE,gl.ONE);gl.useProgram(P.a.p);cu(P.a.u,s);gl.uniform3fv(P.a.u.sun,C.sun);gl.uniform1f(P.a.u.t,clock);gl.bindVertexArray(none);gl.drawArrays(gl.TRIANGLES,0,420*8*6);}
