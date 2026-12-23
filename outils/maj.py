@@ -1,6 +1,6 @@
 """Prépare les données en direct de la page : météo, prévisions par lieu, courants, Station spatiale, satellites.
 Usage : python maj.py <sortie> <ancien>. Chaque partie qui échoue garde l'ancienne version."""
-import datetime as D, json, os, random, re, shutil, sys, tarfile, traceback, urllib.request as R
+import datetime as D, html, json, os, random, re, shutil, sys, tarfile, traceback, urllib.request as R
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np, cv2
 
@@ -198,6 +198,146 @@ def station(old):
     return {'f': 'iss.json', 't': ms(NOW)}
 
 
+def une_grille(u, cle):
+    """Un seul champ d'un fichier GFS à un demi-degré, longitudes de -180 à 179,5."""
+    import eccodes as E
+    idx = get(u + '.idx').decode().split('\n')[:-1]
+    i = next(i for i, l in enumerate(idx) if cle in l); a, b = int(idx[i].split(':')[1]), idx[i + 1].split(':')[1] if i + 1 < len(idx) else ''
+    g = E.codes_new_from_message(get(u, {'Range': f'bytes={a}-{int(b) - 1 if b else ""}'}))
+    v = E.codes_get_values(g).reshape(361, 720).astype(np.float32); E.codes_release(g)
+    return np.roll(v, 360, 1)
+
+
+def km(a, b, c, d):
+    a, b, c, d = map(np.radians, (a, b, c, d))
+    return 6371 * 2 * np.arcsin(np.sqrt(np.clip(np.sin((c - a) / 2) ** 2 + np.cos(a) * np.cos(c) * np.sin((d - b) / 2) ** 2, 0, 1)))
+
+
+def cyclones(old):
+    """Cyclones en cours : fiches officielles « tcvitals » (NHC, JTWC) des 6 derniers jours, puis trajet suivi dans le modèle GFS."""
+    t0 = NOW.replace(hour=NOW.hour // 6 * 6, minute=0, second=0, microsecond=0)
+
+    def lire(t):
+        try:
+            return t, get(f'{GFS}gfs.{t:%Y%m%d}/{t:%H}/atmos/gfs.t{t:%H}z.syndata.tcvitals.tm00', n=2).decode()
+        except Exception:
+            return t, None
+    with ThreadPoolExecutor(8) as p:
+        L = list(p.map(lire, [t0 - D.timedelta(hours=6 * k) for k in range(25)]))
+    lus = [t for t, x in L if x is not None]
+    if not lus:
+        raise RuntimeError('aucune fiche de cyclone lisible')
+    C = {}
+    for t, x in L:
+        for l in (x or '').splitlines():
+            f = l.replace(':', ' ').split()
+            if len(f) < 14 or not re.fullmatch(r'\d\d[A-Z]', f[1]) or int(f[1][:2]) >= 80:
+                continue
+            if not re.fullmatch(r'\d{8}', f[3]) or not re.fullmatch(r'\d+[NS]', f[5]) or not re.fullmatch(r'\d+[EW]', f[6]):
+                continue
+            la, lo = (float(v[:-1]) / 10 * (-1 if v[-1] in 'SW' else 1) for v in f[5:7])
+            q = D.datetime.strptime(f[3] + f[4], '%Y%m%d%H%M').replace(tzinfo=UTC)
+            C.setdefault(f[1], {'n': f[2]})
+            if t == max(lus): C[f[1]]['actif'] = 1
+            C[f[1]].setdefault('p', {})[ms(q)] = [ms(q), la, lo, max(0, int(f[12])), int(f[9]) if int(f[9]) > 800 else 0]
+            if q == max(D.datetime.fromtimestamp(k / 1000, UTC) for k in C[f[1]]['p']):
+                C[f[1]]['n'] = f[2]
+    C = {k: c for k, c in C.items() if c.get('actif')}
+    c = NOW.replace(hour=NOW.hour // 6 * 6, minute=0, second=0, microsecond=0)
+    base = lambda c: f'{GFS}gfs.{c:%Y%m%d}/{c:%H}/atmos/gfs.t{c:%H}z.pgrb2.0p50.f'
+    G = None
+    if C:
+        for _ in range(6):
+            try:
+                get(base(c) + '120.idx', n=1); break
+            except Exception:
+                c -= D.timedelta(hours=6)
+        with ThreadPoolExecutor(8) as p:
+            G = list(p.map(lambda f: une_grille(base(c) + '%03d' % f, ':PRMSL:mean sea level:') / 100, range(0, 121, 3)))
+    LA, LO = np.meshgrid(90 - np.arange(361) / 2, np.arange(720) / 2 - 180, indexing='ij'); s = []
+    for k, x in C.items():
+        P = [x['p'][t] for t in sorted(x['p'])]; prev = []; fin = 0
+        # dépression la plus creuse près de la position attendue, de 3 h en 3 h
+        la, lo = P[-1][1:3]; v = (0, 0); tt = P[-1][0]
+        if len(P) > 1 and P[-1][0] > P[-2][0]:
+            u = 3 * 36e5 / (P[-1][0] - P[-2][0]); v = ((la - P[-2][1]) * u, ((lo - P[-2][2] + 540) % 360 - 180) * u)
+        for i, g in enumerate(G):
+            t = ms(c) + i * 3 * 3600000
+            if t <= P[-1][0]:
+                continue
+            n = (t - tt) / 108e5; a, b = la + v[0] * n, (lo + v[1] * n + 540) % 360 - 180
+            d = km(a, b, LA, LO); z = np.where(d < 260, g, 9999); j = np.unravel_index(z.argmin(), z.shape); creux = float(np.median(g[(d > 550) & (d < 750)]) - z.min())
+            if creux < 2.5 or abs(a) > 62:
+                fin = t; break
+            m = km(LA[j], LO[j], LA, LO) < 90; w = (g[m].max() - g[m]) + .05
+            na = float((LA[m] * w).sum() / w.sum()); nb = float(LO[j] + (((LO[m] - LO[j] + 540) % 360 - 180) * w).sum() / w.sum()); nb = (nb + 540) % 360 - 180
+            v = (.5 * v[0] + .5 * (na - la) / n, .5 * v[1] + .5 * ((nb - lo + 540) % 360 - 180) / n); la, lo, tt = na, nb, t; prev.append([t, round(la, 2), round(lo, 2), round(creux)])
+        s.append({'id': k, 'n': x['n'], 'p': P, 'f': prev, 'fin': fin})
+    ecrire('cyclones.json', '{"t":%d,"c":%d,"s":[\n' % (ms(max(lus)), ms(c)), s)
+    return {'f': 'cyclones.json', 't': ms(NOW), 'n': len(s)}
+
+
+PAYS = {'United States': 'États-Unis', 'Japan': 'Japon', 'Indonesia': 'Indonésie', 'Russia': 'Russie', 'Peru': 'Pérou', 'Ecuador': 'Équateur', 'Colombia': 'Colombie', 'Chile': 'Chili', 'Mexico': 'Mexique', 'Italy': 'Italie', 'Iceland': 'Islande', 'Papua New Guinea': 'Papouasie-Nouvelle-Guinée', 'New Zealand': 'Nouvelle-Zélande', 'DR Congo': 'République démocratique du Congo', 'Ethiopia': 'Éthiopie', 'Tanzania': 'Tanzanie', 'France': 'France', 'Spain': 'Espagne', 'Portugal': 'Portugal', 'Greece': 'Grèce', 'Antarctica': 'Antarctique', 'India': 'Inde', 'Solomon Islands': 'Îles Salomon', 'Cameroon': 'Cameroun', 'Cape Verde': 'Cap-Vert', 'Eritrea': 'Érythrée', 'Saint Vincent and the Grenadines': 'Saint-Vincent-et-les-Grenadines', 'Turkey': 'Turquie', 'Iran': 'Iran', 'Argentina': 'Argentine', 'Comoros': 'Comores', 'South Korea': 'Corée du Sud', 'China': 'Chine', 'Undersea Features': 'fond de l’océan', 'United Kingdom': 'Royaume-Uni'}
+
+
+def volcans(old):
+    """Rapport hebdomadaire Smithsonian / USGS : seuls quelques faits sûrs sont repris, en français."""
+    x = get('https://volcano.si.edu/news/WeeklyVolcanoRSS.xml').decode('latin1'); s = []
+    faits = [(r'lava (flow|fountain|effusion)|effusion of|effusive', 'Coulées ou fontaines de lave'), (r'ash plume|ash-and|ash emission|gas-and-ash|ash from', 'Panaches de cendres'), (r'\bexplosions?\b|explosive', 'Explosions'), (r'pyroclastic', 'Nuées ardentes'), (r'avalanche', 'Avalanches de roches brûlantes'),
+             (r'incandescen', 'Lueurs visibles au sommet'), (r'\bsteam|gas-and-steam|white plume|discolou?red water', 'Vapeur et gaz'), (r'lahar', 'Coulées de boue'), (r'earthquake|seismic (event|network)|tremor', 'Secousses')]
+    for i in re.findall('<item>(.*?)</item>', x, re.S):
+        t = html.unescape(re.search('<title>(.*?)</title>', i, re.S)[1]); m = re.match(r'(.+?) \(([^)]+)\) - Report for (.+?) - (.+)$', t); g = re.search(r'<georss:point>\s*([-\d.]+)\s+([-\d.]+)', i)
+        if not m or not g:
+            continue
+        b = re.sub('<[^>]+>', ' ', html.unescape(re.search('<description>(.*?)</description>', i, re.S)[1])).split('Source')[0]
+        oui = ' '.join(p for p in re.split(r'(?<=[.;])\s', b) if not re.search(r'\b(no|not|none|without|warned|advised)\b', p, re.I))
+        F = [f for k, f in faits if re.search(k, oui, re.I)][:3]
+        c = re.findall(r'Aviation Color Code (?:was |is )?(?:\w+ ){0,3}?(?:at |to |from \w+ to )?(Green|Yellow|Orange|Red)\b', b); h = re.findall(r'(?:rose|rising)(?: as high as| to| up to)? ([\d.,]+-)?([\d.,]+) (k?m) (?:\([^)]*\) )?above the (?:summit|crater|vent|dome)', oui)
+        hm = max([float(v.replace(',', '')) * (1000 if w == 'km' else 1) for _, v, w in h] or [0])
+        nom = {'Aira': 'Sakurajima', 'Ioto': 'Iwo Jima', 'Krakatau': 'Krakatoa'}.get(m[1], m[1])
+        s.append({'n': nom, 'p': PAYS.get(m[2], m[2]), 'la': float(g[1]), 'lo': float(g[2]), 'e': 0 if 'Eruptive' in m[4] else 1, 'nv': int(m[4].startswith('New')), 'f': F, 'c': c[-1][0] if c else '', 'h': round(hm)})
+    assert s
+    ecrire('volcans.json', '{"s":[\n', s)
+    return {'f': 'volcans.json', 't': ms(NOW), 'n': len(s)}
+
+
+def feux(old):
+    """Points chauds NASA FIRMS (VIIRS, 24 h), regroupés en foyers ; seuls les plus étendus et les plus puissants sont gardés."""
+    x = [l.split(',') for l in get('https://firms.modaps.eosdis.nasa.gov/data/active_fire/noaa-20-viirs-c2/csv/J1_VIIRS_C2_Global_24h.csv').decode().splitlines()]
+    k = {n: i for i, n in enumerate(x[0])}; x = [l for l in x[1:] if len(l) == len(x[0]) and l[k['confidence']] != 'low']
+    a = np.array([[float(l[k['latitude']]), float(l[k['longitude']]), float(l[k['frp']])] for l in x]); t = np.array([ms(D.datetime.strptime(l[k['acq_date']] + l[k['acq_time']].zfill(4), '%Y-%m-%d%H%M').replace(tzinfo=UTC)) for l in x])
+    R0 = 50; g = np.zeros((180 * R0, 360 * R0), np.uint8); y = ((90 - a[:, 0]) * R0).astype(int).clip(0, 180 * R0 - 1); X = ((a[:, 1] + 180) * R0).astype(int) % (360 * R0); g[y, X] = 1
+    n, lab = cv2.connectedComponents(cv2.dilate(g, np.ones((3, 3), np.uint8))); lab = lab[y, X]; o = np.argsort(lab); s = []
+    V = []
+    try:
+        V = [(v['la'], v['lo']) for v in json.load(open(OUT + '/volcans.json'))['s']]
+    except Exception:
+        pass
+    for j in np.split(o, np.flatnonzero(np.diff(lab[o])) + 1):
+        if len(j) < 25:
+            continue
+        p = a[j]; w = p[:, 2] + .1; la, lo = (p[:, 0] * w).sum() / w.sum(), (p[:, 1] * w).sum() / w.sum(); aire = len(set(zip((p[:, 0] * 200).astype(int), (p[:, 1] * 200 * np.cos(np.radians(la))).astype(int)))) * .31
+        r = float(km(la, lo, p[:, 0], p[:, 1]).max()); f = float(p[:, 2].sum())
+        if r < 2 or f < 250 or any(km(la, lo, *q) < 15 for q in V):  # torchères, usines et volcans écartés
+            continue
+        s.append([round(la, 3), round(lo, 3), len(j), round(f), round(aire), int(t[j].max())])
+    s.sort(key=lambda q: -q[3]); s = s[:350]; assert s
+    ecrire('feux.json', '{"s":[\n', s)
+    return {'f': 'feux.json', 't': ms(NOW), 'n': len(s)}
+
+
+def fusees(old):
+    """Prochains lancements : Launch Library 2 (The Space Devs)."""
+    s = []
+    for x in json.loads(get('https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=40&mode=normal', n=2))['results']:
+        m, p = x.get('mission') or {}, x['pad']; k = p.get('country') or {}
+        s.append({'id': x['id'], 'r': x['rocket']['configuration'].get('full_name') or x['rocket']['configuration']['name'], 'm': m.get('name') or x['name'].split('|')[-1].strip(), 't': x['net'], 'q': (x.get('net_precision') or {}).get('abbrev', ''), 'e': x['status']['abbrev'], 'a': x['launch_service_provider']['name'],
+                  'g': m.get('type') or '', 'o': (m.get('orbit') or {}).get('name') or '', 'b': p['location']['name'], 'c': k.get('alpha_2_code', '') if isinstance(k, dict) else '', 'la': round(float(p['latitude']), 4), 'lo': round(float(p['longitude']), 4)})
+    assert s
+    ecrire('fusees.json', '{"s":[\n', s)
+    return {'f': 'fusees.json', 't': ms(NOW), 'n': len(s)}
+
+
 def satellites(old):
     """Éléments orbitaux CelesTrak ; tirage fixe de 1 200 Starlink."""
     if old and old.get('cat') and NOW.timestamp() * 1000 - old['t'] < 20 * 36e5:
@@ -243,13 +383,13 @@ idx = {}
 if os.path.exists(OLD + '/donnees.json'):
     idx = json.load(open(OLD + '/donnees.json'))
     # la version précédente reste servie : un visiteur déjà sur la page la charge peut-être encore
-    for f in [idx.get('meteo', {}).get('dir'), idx.get('prev', {}).get('dir'), idx.get('mer', {}).get('f'), idx.get('iss', {}).get('f'), idx.get('sats', {}).get('f'), idx.get('sats', {}).get('cat')]:
+    for f in [idx.get('meteo', {}).get('dir'), idx.get('prev', {}).get('dir'), idx.get('mer', {}).get('f'), idx.get('iss', {}).get('f'), idx.get('sats', {}).get('f'), idx.get('sats', {}).get('cat')] + [idx.get(k, {}).get('f') for k in ('cyclones', 'volcans', 'feux', 'fusees')]:
         if f and os.path.isdir(f'{OLD}/{f}'):
             shutil.copytree(f'{OLD}/{f}', f'{OUT}/{f}', dirs_exist_ok=True)
         elif f and os.path.exists(f'{OLD}/{f}'):
             shutil.copy(f'{OLD}/{f}', OUT)
 rate = 0
-for nom, f in (('meteo', meteo), ('prev', previsions), ('iss', station), ('sats', satellites), ('mer', mer)):
+for nom, f in (('meteo', meteo), ('prev', previsions), ('iss', station), ('sats', satellites), ('mer', mer), ('cyclones', cyclones), ('volcans', volcans), ('feux', feux), ('fusees', fusees)):
     if len(sys.argv) > 3 and nom not in sys.argv[3:]:
         continue
     try:
@@ -258,4 +398,4 @@ for nom, f in (('meteo', meteo), ('prev', previsions), ('iss', station), ('sats'
         rate += 1; traceback.print_exc()
 idx['maj'] = ms(NOW)
 json.dump(idx, open(OUT + '/donnees.json', 'w'))
-sys.exit(1 if rate == 5 else 0)
+sys.exit(1 if rate == 9 else 0)

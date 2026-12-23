@@ -63,6 +63,7 @@ const RAMP={
   rain:['#2a6fd6','#2f97ee','#35c3f0','#4fe0b0','#c9ea5a','#ffd23e','#ff7a3a','#ff3d7a']};
 const RGB={};for(const k in RAMP)RGB[k]=new Float32Array(hexes(RAMP[k]).flat());
 
+const FX_PROGS=[[VS_FLOW,FS_RIB],[VS_PLANE,FS_RIB],[VS_AUR,FS_AUR],[VS_BOLT,FS_BOLT]];
 function makeFX(gl,prog,opt,pick,tick){
   const R=Math.PI/180,P={f:prog(VS_FLOW,FS_RIB),p:prog(VS_PLANE,FS_RIB),a:prog(VS_AUR,FS_AUR),b:prog(VS_BOLT,FS_BOLT)};
   const none=gl.createVertexArray(),K=16; let meta=null,sea=null,clock=0,hrs=Math.random()*700,dens=1;
