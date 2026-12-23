@@ -4,7 +4,7 @@
 //   y texte lu si différent de x ; r rotation de caméra (degrés/s) ; sc simulation d'éclipse, q sa progression
 //   satellites : g groupes visibles (ordre de SATG), rg orbites tracées, bm signaux vers la ville
 //   l lieu en 3D (lieux3d.js, 'ev' par défaut), e sa vue [d'où, hauteur, distance] du début à la fin, at lieu visé, h hauteur visée (km), nt de nuit ; p planète suivie (vide : tout le système), top de haut, real vraies distances
-// Après toute modification d'un texte, la voix (v/<id>-<temps>.mp3 et voice.js) est à régénérer.
+// Après toute modification d'un texte, la voix (v/<id>.mp3 et voice.js) est à régénérer.
 const STORM=[[0,52,-47],[6,54,-44],[12,55,-43],[18,57,-35],[24,59,-28]];
 const stormAt=ms=>{const h=Math.max(0,Math.min(23.9,(ms-Date.UTC(2026,11,22))/36e5)),i=Math.floor(h/6),k=h/6-i,a=STORM[i],b=STORM[i+1];return [a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k];};
 const ECL=(()=>{let r=null;return ()=>r||(r=Array.from({length:40},(_,i)=>MOON.shadow(Date.UTC(2027,7,2,8,34)+i*5*6e4)).filter(Boolean));})();
