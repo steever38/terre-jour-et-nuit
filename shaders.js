@@ -103,7 +103,7 @@ void main(){
     float ec=mu>-.05?ecl(P):1.; vec3 St=sunT(P*1.0001)*3.3*ec; float dif=max(dot(n,sun),0.)*smoothstep(-.03,.06,mu);
     // ciel diffus : crépuscule bleuté
     vec3 amb=vec3(.10,.17,.30)*smoothstep(-.16,.35,mu)*smoothstep(-.16,.35,mu)*.9*mix(.12,1.,ec);
-    vec3 S=alb*(St*dif+amb+cla);
+    vec3 S=alb*(St*dif+amb+cla*mix(.24,1.,ec)*smoothstep(-.42,.02,mu));
     // reflet du Soleil sur l'eau
     vec3 hv=normalize(sun-rd); float nh=max(dot(P,hv),0.), a=.17*.17; float D=a/(PI*pow(nh*nh*(a-1.)+1.,2.));
     float fr=.02+.98*pow(1.-max(dot(hv,-rd),0.),5.);

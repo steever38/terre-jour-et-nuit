@@ -52,6 +52,57 @@ vec3 sky(vec2 p){ p/=.36; float r=length(p),v=max(1.-fr,0.),px=1.5/(un*.36); vec
   if(hz.x>-9.){ float y=hz.x+.5*fbm(vec3(p.x*.33+4.,2.,5.))-.25+.05*vn(vec3(p.x*7.,1.,3.)); c=mix(c,vec3(.010,.013,.020)+vec3(.022,.018,.02)*day,clamp((y-p.y)/px+.5,0.,1.)); }
   return c; }
 void main(){ vec2 p=(gl_FragCoord.xy-ctr)/un; vec3 c=md==1?space(p):sky(p); c=pow(aces(c*.95),vec3(1./2.2))+(h2(gl_FragCoord.xy+.7)-.5)/255.; o=vec4(c,al); }`;
+// Une éclipse vue du sol : ciel, montagnes, lac. Soleil et Lune à leur place réelle, grossis ; paysage imaginé
+const FS_SOL=FS_SCN.slice(0,FS_SCN.indexOf('const vec3 E=')).replace(/uniform sampler2D[^\n]*/,'uniform vec2 sp,mo; uniform float un,hp,H,wd,fr,rr,red,tw,tm,ds;')+`
+float h1(float x){return fract(sin(x*127.1)*43758.5453);}
+float n1(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(h1(i),h1(i+1.),f);}
+float rg(float x){return n1(x)*.5+n1(x*2.13+5.)*.26+n1(x*4.7+9.)*.13+n1(x*10.3)*.07+n1(x*23.)*.04;}
+float L,T;
+vec3 monde(vec2 f,float net){
+  vec2 p=(f-sp)/un; float Y=(f.y-hp)/H,X=(f.x-wd*.5)/H,xn=(f.x-wd*.5)/(wd*.5),v=max(1.-fr,0.),r=length(p),px=1.5/un,up=max(Y,0.);
+  // ciel : bleu en plein jour, doré quand le Soleil est bas, nuit bleutée et horizon orangé pendant la totalité
+  vec3 zen=mix(vec3(.045,.15,.46),vec3(.07,.13,.33),red),mid=mix(vec3(.16,.36,.72),vec3(.42,.30,.36),red),bas=mix(vec3(.50,.66,.84),vec3(1.05,.48,.17),red);
+  vec3 sk=mix(mix(bas,mid,smoothstep(0.,.26,up)),zen,smoothstep(.12,.85,up)); vec3 nuit=mix(vec3(.022,.034,.085),vec3(.006,.011,.036),smoothstep(0.,.6,up))+vec3(.95,.36,.11)*.34*exp(-up*9.)+vec3(.45,.20,.28)*.12*exp(-up*3.2);
+  float x=max(r-1.,0.); float halo=pow(v,.5)*(1.-T);
+  float ci=fbm(vec3(X*1.5+3.,up*7.+X*.8,2.)); ci=smoothstep(.50,.82,ci)*smoothstep(.02,.2,up)*.5;
+  vec3 c=mix(nuit*(tw*.8+.2),sk*L*1.05,clamp(L*1.6,0.,1.)); c+=ci*mix(vec3(.05,.045,.07),mix(vec3(.75,.80,.88),vec3(1.1,.55,.32),red)*L,clamp(L*1.6,0.,1.));
+  vec3 fond=c;
+  float noir=smoothstep(.012,.0,v)*T; c+=stars(f/ds,1.4)*noir*smoothstep(.05,.3,up)*step(.55,h2(floor(f/ds/26.)+9.));
+  c+=mix(vec3(1.,.86,.62),vec3(1.,.46,.15),red)*(.75*exp(-x*2.6)+.22*exp(-x*.7)+.05*exp(-x*.2))*halo;
+  // Lune, couronne, Soleil
+  vec2 q=p-mo,dir=p/max(r,1e-3); float dm=length(q),m=clamp((rr-dm)/px+.5,0.,1.),tot=smoothstep(.006,.0002,v);
+  if(tot>0.){ float a=fbm(vec3(dir*2.2,3.)),b=fbm(vec3(dir*9.,r*.35)),g=fbm(vec3(dir*26.,r*.6+7.)),len=.35+1.5*pow(a,1.6)*(1.+.7*abs(dir.x));
+    float cor=(1.3*exp(-x*7.)+.72*exp(-x/len*1.6)*(.35+.9*b)*(.6+.8*g)+.05*exp(-x*.45))*smoothstep(0.,.02,x+.02); c+=vec3(.86,.92,1.)*cor*tot*(1.-m);
+    c+=vec3(1.,.16,.26)*smoothstep(.035,.0,abs(r-1.012))*(.25+1.6*smoothstep(.52,.72,fbm(vec3(dir*5.,1.))))*tot*(1.-m); }
+  float s=clamp((1.-r)/px+.5,0.,1.),lim=mix(.6,1.,sqrt(max(1.-r*r,0.)));
+  c=mix(c,mix(fond*mix(.62,.30,fr)+vec3(.004,.006,.012),vec3(.004,.006,.012),tot),m*max(clamp((1.-r)/px+.5,0.,1.),tot)); c=mix(c,mix(vec3(1.,.90,.66)*4.,vec3(1.,.44,.12)*2.6,red)*lim,s*(1.-m));
+  float g=smoothstep(.0,.0012,v)*smoothstep(.03,.004,v)*step(1.,rr); if(g>0.){ vec2 dp=p+normalize(mo+1e-5); float d=length(dp); c+=vec3(1.,.95,.86)*g*(7.*exp(-d*9.)+1.1*exp(-d*2.4)+1.2*exp(-abs(dp.y)*34.)*exp(-abs(dp.x)*2.2)+1.2*exp(-abs(dp.x)*34.)*exp(-abs(dp.y)*2.2)); }
+  // montagnes, plus basses au milieu pour laisser voir le Soleil jusqu'à son coucher
+  float ou=smoothstep(.0,.95,abs(xn)),e=1.5/H; vec3 brume=mix(nuit*1.1+vec3(.30,.13,.05)*.3,bas*L*.8,clamp(L*1.6,0.,1.));
+  float m1=(.010+.155*pow(ou,.8))*(.45+1.1*rg(X*5.+11.)),m2=(.004+.085*pow(ou,1.3))*(.35+1.3*rg(X*8.+37.));
+  vec3 roc=vec3(.20,.27,.36)*(L+.02); float neige=smoothstep(.075,.10,Y+.03*n1(X*60.))*.5;
+  c=mix(c,mix(mix(roc,vec3(.75,.80,.88)*L*.55,neige),brume,.52-.25*smoothstep(0.,.14,Y)),clamp((m1-Y)/e+.5,0.,1.));
+  c=mix(c,mix(vec3(.045,.085,.075)*(L+.03),brume,.22),clamp((m2-Y)/e+.5,0.,1.));
+  // village sur l'autre rive : les lampes s'allument quand il fait assez sombre
+  float la=smoothstep(.42,.10,L+.0*T); if(la>0.&&Y<.03&&Y>-.002){ for(int k=0;k<2;k++){ float fk=float(k),n=mix(83.,57.,fk),i=floor(X*n),a=h1(i+fk*71.); if(a>.45&&n1(i*.11+fk*7.)>.42){ vec2 o1=vec2((i+.12+.76*h1(i+3.))/n,.002+.020*pow(h1(i+8.),1.6)*(.6+.4*fk)); float d=length((vec2(X,Y)-o1)*H/ds); c+=vec3(1.,.62,.26)*la*(1.6*exp(-d*d*.7)+.22*exp(-d*.45))*(.4+a); } } }
+  return c; }
+void main(){ vec2 f=gl_FragCoord.xy; float X=(f.x-wd*.5)/H,xn=(f.x-wd*.5)/(wd*.5),v=max(1.-fr,0.),gap=length(mo)-(rr-1.),sens=mo.x/max(length(mo),1e-4);
+  // la nuit arrive du côté d'où vient la Lune, et repart de l'autre
+  T=rr>=1.?1.-smoothstep(0.,.11*(1.+1.1*clamp(X*sens*1.3,-.85,1.2)),max(gap,0.)):0.; L=tw*mix(max(pow(v,.38),.02),.0,T);
+  float Y=(f.y-hp)/H; vec3 c;
+  if(Y>=0.)c=monde(f,1.); else { float d=-Y,k=d/(d+.05); float w1=vn(vec3(X*5./(.25+d*2.),d*330./(1.+d*5.),tm*.6))-.5,w2=vn(vec3(X*16./(.25+d*2.),d*900./(1.+d*5.),tm*.9+4.))-.5; vec2 g=vec2(f.x+(w1*.052+w2*.034)*k*H,hp+(d*1.55+max((w1*.050+w2*.040)*k,-d*1.4))*H);
+    vec3 b=monde(g,0.); b=b/(1.+max(max(b.r,b.g),b.b)*.18); c=b*mix(.86,.50,smoothstep(0.,.3,d))+vec3(.004,.010,.016)*(L+.1);
+    // chemin de lumière
+    float wg=.035+d*.30; c+=mix(vec3(1.,.88,.66),vec3(1.,.48,.18),red)*pow(v,.6)*(1.-T)*tw*exp(-pow((f.x-sp.x)/H/wg,2.))*smoothstep(.06,.34,w1+w2*.8)*1.5*smoothstep(0.,.02,d); }
+  // premier plan : sapins et rive
+  { float a=abs(xn),rive=-.215-.02*rg(X*7.)+.10*smoothstep(.45,1.,a); float t=0.; for(int k=0;k<3;k++){ float fk=float(k),n=mix(15.,30.,fk*.5),i0=floor(X*n+fk*.37); for(int j=-2;j<=2;j++){ float i=i0+float(j),h=h1(i+fk*31.+3.),xc=(i+.5+.5*(h1(i*3.1+fk)-.5)-fk*.37)/n,an=abs(xc*H/(wd*.5)); float ht=(.10+.17*h)*smoothstep(.50,.98,an)*mix(1.25,.7,fk*.5); if(ht<.02)continue; float b=-.235+.10*smoothstep(.45,1.,an),y=(Y-b)/ht; if(y<0.||y>1.)continue; float ec=fract(y*(9.+3.*h)),lg=(1.-y)*ht*.21*(1.08-.55*ec)+.0006; t=max(t,clamp((lg-abs(X-xc-.002*(n1(y*30.+i)-.5)))/(1.5/H)+.5,0.,1.)); } }
+    t=max(t,clamp((rive-Y)/(1.5/H)+.5,0.,1.)); c=mix(c,vec3(.010,.016,.015)*(L*1.6+.12)+vec3(.012,.005,.002)*T,t); }
+  c*=1.-.22*dot(vec2(xn,0.),vec2(xn,0.)); c=pow(aces(c*.92),vec3(1./2.2))+(h2(f+.7)-.5)/255.; o=vec4(c,1.); }`;
+// pose cette image dans un cadre arrondi (bx), avec au besoin une fenêtre ouverte sur le globe (tr)
+const FS_POSE=`#version 300 es
+precision highp float; out vec4 o; uniform sampler2D t; uniform vec4 bx,tr; uniform vec2 k; uniform float ra,rt,al;
+float cadre(vec2 p,vec4 b,float r){ vec2 q=abs(p-b.xy-b.zw*.5)-b.zw*.5+r; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }
+void main(){ vec2 p=gl_FragCoord.xy; float a=ra>0.?clamp(.5-cadre(p,bx,ra),0.,1.):1.; if(tr.z>1.)a*=clamp(.5+cadre(p,tr,min(rt,tr.z*.5)),0.,1.); o=vec4(textureLod(t,(p-bx.xy)*k,0.).rgb,a*al); }`;
 const ECLIPSE=(()=>{
   const D=Math.PI/180,la=25.69*D,lo=32.64*D,e2=.00669438,N=1/Math.sqrt(1-e2*Math.sin(la)**2)*6378.137/6371,O=[N*Math.cos(la)*Math.cos(lo),N*Math.cos(la)*Math.sin(lo),N*(1-e2)*Math.sin(la)],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
   // Lune et Soleil vus de Louxor : décalage et rayon de la Lune en rayons solaires, part cachée
@@ -72,11 +123,13 @@ const ECLIPSE=(()=>{
     let co=0,le=0; const A=x=>x.alt>0; if(A(g(c1))&&!A(g(c4)))co=bis(c4,c1,A); else if(!A(g(c1))&&A(g(c4)))le=bis(c1,c4,A);
     return {t,c1,c2,c3,c4,fr:e.fr,tot:pl&&e.rr>=1,ann:pl&&e.rr<1,alt:e.alt,fv,tv,co,le}; }
   // contour au sol de l'ombre totale (sg 1) ou de la pénombre (sg −1) : points sur la sphère, ou null hors de la Terre
-  function contour(ms,sg,n=48){ const {m,s}=MOON.at(ms),B=MOON.basis(m.map((v,i)=>v-s[i])),o=[]; for(let i=0;i<=n;i++){ const a=i/n*2*Math.PI,u=B.r.map((v,k)=>v*Math.cos(a)+B.u[k]*Math.sin(a)),p=m.map((v,k)=>v+.2725*u[k]),d=nz(p.map((v,k)=>v-s[k]-sg*109.2*u[k])),b=dot(p,d),q=b*b-dot(p,p)+1; o.push(q<0?null:p.map((v,k)=>v+d[k]*(-b-Math.sqrt(q)))); } return o; }
+  function contour(ms,sg,n=48,bord=false){ const {m,s}=MOON.at(ms),B=MOON.basis(m.map((v,i)=>v-s[i])),o=[]; let tou=0; for(let i=0;i<=n;i++){ const a=i/n*2*Math.PI,u=B.r.map((v,k)=>v*Math.cos(a)+B.u[k]*Math.sin(a)),p=m.map((v,k)=>v+.2725*u[k]),d=nz(p.map((v,k)=>v-s[k]-sg*109.2*u[k])),b=dot(p,d),q=b*b-dot(p,p)+1; if(q>=0){tou++;o.push(p.map((v,k)=>v+d[k]*(-b-Math.sqrt(q))));} else o.push(bord?nz(p.map((v,k)=>v-d[k]*b)):null); } o.part=tou<=n; return tou?o:bord?null:o; }
   // bande de totalité (ou de l'anneau) : bord gauche, bord droit et centre, toutes les 2 minutes
   function bande(pk){ const l=[]; let w=null; for(let t=pk-2.7*36e5;t<=pk+2.7*36e5;t+=3e4){ const c=MOON.shadow(t),c2=c&&MOON.shadow(t+3e3),v=x=>[Math.cos(x[0]*D)*Math.cos(x[1]*D),Math.cos(x[0]*D)*Math.sin(x[1]*D),Math.sin(x[0]*D)]; if(c&&c2){const a=v(c),b=v(c2);w=nz(cr(a,b.map((q,i)=>q-a[i])));} if(!w)continue;
       const C=contour(t,1,60),n=60; let g=null,d=null,gm=-9,dm=9,k=0,o=[0,0,0]; for(let i=0;i<n;i++){const p=C[i];if(!p)continue;k++;o=o.map((q,z)=>q+p[z]);if(!C[(i+1)%n]||!C[(i+n-1)%n])continue;const e=dot(p,w);if(e>gm){gm=e;g=[p,i];}if(e<dm){dm=e;d=[p,i];}} if(!k)continue; // près du bord de la Terre, un des deux côtés peut manquer
-      const vrai=q=>{if(!q)return null;const a=C[(q[1]+1)%n],b=C[(q[1]+n-1)%n],e=dot(q[0],w);return (dot(a,w)-e)*(dot(b,w)-e)>=0?q[0]:null;}; l.push({t,c:c?v(c):nz(o),g:vrai(g),d:vrai(d)}); } return l; }
+      const vrai=q=>{if(!q)return null;const a=C[(q[1]+1)%n],b=C[(q[1]+n-1)%n],e=dot(q[0],w);return (dot(a,w)-e)*(dot(b,w)-e)>=0?q[0]:null;}; l.push({t,c:c?v(c):nz(o),g:vrai(g),d:vrai(d)}); }
+    // extrémités : l'ombre y dépasse le bord éclairé de la Terre
+    l.bouts=[[],[]]; if(l.length){ const m=l.length/2; l.forEach((q,i)=>{if(!q.g||!q.d||i===0||i===l.length-1||!l[i-1].g||!l[i-1].d||!l[i+1].g||!l[i+1].d){const c=contour(q.t,1,40,true);if(c)l.bouts[i<m?0:1].push(c);}}); l.a=l[0].t;l.z=l[l.length-1].t; } return l; }
   let tout=null; // toutes les éclipses de Soleil de 1950 à 2100
   function liste(){ if(tout)return tout; const A=self.Astronomy; tout=[]; let e=A.SearchGlobalSolarEclipse(new Date(Date.UTC(1950,0,1))); while(e.peak.date<Date.UTC(2101,0,1)){tout.push({t:+e.peak.date,k:e.kind,la:e.latitude,lo:e.longitude});e=A.NextGlobalSolarEclipse(e.peak);} return tout; }
   return {seen,peak,lerp,lieu,vu,local,contour,bande,liste};
