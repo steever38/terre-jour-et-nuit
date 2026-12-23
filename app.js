@@ -78,7 +78,7 @@ function arr(fmt){ const t=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRA
 const SEA=new Set([32,33,38,47,48,49,50,54,62,63,64,65,66,67,71,75,80,81,82,83,87,91,92,96,97,98,99,102,103,104,105,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127]); // océan pur et Antarctique : la texture globale suffit
 const pane=document.createElement('canvas'); pane.width=pane.height=1024; const px=pane.getContext('2d',{willReadFrequently:true});
 const slots=Array(NS).fill(null), tiles=new Map(); let busy=0,want=[],lastWant=0;
-function wantTiles(){
+function wantTiles(){ if(evF||tour&&tour.vol===2)return; // plongée vers un lieu : rien d'autre ne se charge
   HD.see(pick,W,Ht,cx,cy,cam.h/(foc*dpr*q)); if(cam.h>1.6){want=[];return;} const s=new Map();
   for(let j=0;j<=12;j++)for(let i=0;i<=8;i++){ const g=pick(W*i/8,Ht*j/12); if(!g)continue; const k=clamp(Math.floor((g[1]+180)/22.5),0,15)+16*clamp(Math.floor((90-g[0])/22.5),0,7); const d=Math.hypot(W*i/8-cx,Ht*j/12-cy); if(!(s.get(k)<d))s.set(k,d); }
   want=[...s].sort((a,b)=>a[1]-b[1]).map(a=>a[0]).filter(k=>!SEA.has(k)).slice(0,NS); pump();
@@ -521,6 +521,7 @@ function frame(ts){
   if(evF&&(evF.a<1||evF.mv))anim=true;
   { const h=evF||tour&&tour.sc===3&&tour.sa>0; if(h&&!qK){qK=q;if(evQ<q){q=evQ;setQ();}} else if(!h&&qK){evQ=q;if(q!==qK){q=qK;setQ();dirty=true;}qK=0;slow=fast=0;} }
   if(follow&&dirty){ const c=trackCam(); cam.la=c[0];cam.lo=c[1];if(follow!=='iss')cam.h=c[2]; }
+  DOUX.pas=evF&&!evF.pret&&!fly||tour&&tour.vol&&!fly?14:4;
   if(!$('pi').hidden&&ts>issT){issT=ts+400;issInfo();}
   if(!$('pm').hidden&&ts>moonT){moonT=ts+(playing?150:1000);moonInfo();}
   // résolution adaptée au téléphone
@@ -559,7 +560,7 @@ async function start(saved){
   const h=cities.filter(c=>c.z===zone).sort((a,b)=>b.p-a.p)[0]; let sv=null; guess=h||cities[0]; try{ const a=JSON.parse(localStorage.getItem('terre-chez')||'null'); if(a)sv=mkCity(a,a[5]); else{const [n,la]=(localStorage.getItem('terre-ville')||'').split('|');sv=n&&cities.find(c=>c.n===n&&Math.abs(c.la-la)<.01);} }catch(e){} gateChips(); setHome(sv||guess,!!sv); { const c=homeCity;cam.lo=c.lo;cam.la=clamp(c.la*.55,-35,35); }
   if(saved&&saved.cam){ Object.assign(cam,saved.cam); pin=saved.pin&&{...saved.pin,c:cities.find(c=>c.n===saved.pin.n&&c.la===saved.pin.la)}; if(!saved.live){live=false;now=saved.now;} if(saved.mode)setMode(saved.mode); }
   MOON.load('moon.jpg').then(i=>{TX.moon=(gl.activeTexture(gl.TEXTURE10),tex(i));dirty=true;moonInfo();}).catch(()=>{});
-  borders(); loadOrb(); ready=dirty=true; $('load').classList.add('off'); if(!(saved&&saved.cam)){gate(true);if(!sv)locate();} villesOK(); loadQ(); document.fonts&&document.fonts.ready.then(()=>{cities.forEach(c=>c.w=0);dirty=true;});
+  borders(); loadOrb(); ready=dirty=true; $('load').classList.add('off'); if(!(saved&&saved.cam)){gate(true);if(!sv)locate();} villesOK(); loadQ(); RELIEF.chauffe(gl,prog).catch(()=>{}); document.fonts&&document.fonts.ready.then(()=>{cities.forEach(c=>c.w=0);dirty=true;});
 }
 let rz=0; addEventListener('resize',()=>{const far=Math.abs(cam.h-homeH)<.3;resize();if(far)cam.h=homeH;infoT=0;});
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;fail('L’affichage 3D a été interrompu. Reprise…');}); cv.addEventListener('webglcontextrestored',()=>location.reload());
