@@ -62,8 +62,10 @@ async function compiles(l){ const x=gl.getExtension('KHR_parallel_shader_compile
 function prog(v,f){ const {p,S}=prepare(v,f); PRE.delete(v+f);
   if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(S.map(s=>gl.getShaderInfoLog(s)).join(' ')+gl.getProgramInfoLog(p));
   const u={}; for(let i=0,n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i<n;i++){const a=gl.getActiveUniform(p,i).name;u[a]=gl.getUniformLocation(p,a);} return {p,u}; }
+// fichiers demandés dès l'ouverture, repris par celui qui en a besoin
+const AV={}, avance=(...l)=>{for(const u of l){AV[u]=fetch(u);AV[u].catch(()=>{});}}, prend=u=>{const p=AV[u]||fetch(u);delete AV[u];return p;};
 async function image(url,opaque){
-  const r=await fetch(url); if(!r.ok)throw Error(url+' '+r.status);
+  const r=await prend(url); if(!r.ok)throw Error(url+' '+r.status);
   let b; if(opaque&&r.body){ const rd=r.body.getReader(),ch=[]; for(;;){const {done,value}=await rd.read(); if(done)break; ch.push(value); opaque(value.length);} b=new Blob(ch,{type:'image/jpeg'}); } else b=await r.blob();
   try{ return await createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'}); }
   catch(e){ const i=new Image(); i.src=URL.createObjectURL(b); await i.decode(); return i; }
@@ -78,12 +80,12 @@ function tex(img,one){
   img.close&&img.close(); return t;
 }
 // grande image décodée et découpée hors du fil principal, envoyée par petites bandes : la Terre continue de tourner pendant ce temps
-async function texDoux(url,one){ const w=4096,h=2048,B=64; if(gl.getParameter(gl.MAX_TEXTURE_SIZE)<w)return null; let bande,fin=()=>{};
-  if(self.Worker&&self.OffscreenCanvas){ const src=`onmessage=async e=>{ const {u,B,one}=e.data; try{ const r=await fetch(u); if(!r.ok)throw 0; const im=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'}),w=im.width,h=im.height,c=new OffscreenCanvas(w,B),x=c.getContext('2d',{willReadFrequently:true}); if(w!==4096||h!==2048)throw 0; x.globalCompositeOperation='copy';
-      for(let y=0;y<h;y+=B){ x.drawImage(im,0,-y); let d=new Uint8Array(x.getImageData(0,0,w,B).data.buffer); if(one){const g=new Uint8Array(w*B);for(let i=0;i<g.length;i++)g[i]=d[i*4];d=g;} postMessage([y,d],[d.buffer]); } }catch(z){ postMessage(null); } }`, l=URL.createObjectURL(new Blob([src],{type:'text/javascript'})), k=new Worker(l),file=[]; let att=null,mort=0; const rec=m=>{ if(att){const f=att;att=null;f(m);} else file.push(m); }; k.onmessage=e=>rec(e.data); k.onerror=()=>rec(null); k.postMessage({u:new URL(url,location).href,B,one}); bande=()=>file.length?file.shift():new Promise(r=>att=r); fin=()=>{k.terminate();URL.revokeObjectURL(l);}; }
-  else { const im=await DOUX.img(url); let y=-B; bande=()=>{ y+=B; let d=DOUX.lire(im,0,y,w,B); if(one){const g=new Uint8Array(w*B);for(let i=0;i<g.length;i++)g[i]=d[i*4];d=g;} return [y,d]; }; fin=()=>DOUX.ferme(im); }
+async function texDoux(url,one){ const w=4096,h=2048,B=64; if(gl.getParameter(gl.MAX_TEXTURE_SIZE)<w)return null; const rp=await prend(url); if(!rp.ok)throw Error(url); const oct=await rp.arrayBuffer(); let bande,fin=()=>{};
+  if(self.Worker&&self.OffscreenCanvas){ const src=`onmessage=async e=>{ const {o,B,one}=e.data; try{ const im=await createImageBitmap(new Blob([o]),{colorSpaceConversion:'none',premultiplyAlpha:'none'}),w=im.width,h=im.height,c=new OffscreenCanvas(w,B),x=c.getContext('2d',{willReadFrequently:true}); if(w!==4096||h!==2048)throw 0; x.globalCompositeOperation='copy';
+      for(let y=0;y<h;y+=B){ x.drawImage(im,0,-y); let d=new Uint8Array(x.getImageData(0,0,w,B).data.buffer); if(one){const g=new Uint8Array(w*B);for(let i=0;i<g.length;i++)g[i]=d[i*4];d=g;} postMessage([y,d],[d.buffer]); } }catch(z){ postMessage(null); } }`, l=URL.createObjectURL(new Blob([src],{type:'text/javascript'})), k=new Worker(l),file=[]; let att=null,mort=0; const rec=m=>{ if(att){const f=att;att=null;f(m);} else file.push(m); }; k.onmessage=e=>rec(e.data); k.onerror=()=>rec(null); k.postMessage({o:oct,B,one},[oct]); bande=()=>file.length?file.shift():new Promise(r=>att=r); fin=()=>{k.terminate();URL.revokeObjectURL(l);}; }
+  else { const im=await createImageBitmap(new Blob([oct]),{colorSpaceConversion:'none',premultiplyAlpha:'none'}); let y=-B; bande=()=>{ y+=B; let d=DOUX.lire(im,0,y,w,B); if(one){const g=new Uint8Array(w*B);for(let i=0;i<g.length;i++)g[i]=d[i*4];d=g;} return [y,d]; }; fin=()=>DOUX.ferme(im); }
   const t=gl.createTexture(),lie=()=>{gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);},P=(a,b)=>gl.texParameteri(gl.TEXTURE_2D,a,b); lie(); gl.texStorage2D(gl.TEXTURE_2D,13,one?gl.R8:gl.RGBA8,w,h); P(gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);P(gl.TEXTURE_WRAP_S,gl.REPEAT);P(gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE); { const e=gl.getExtension('EXT_texture_filter_anisotropic'); if(e)gl.texParameterf(gl.TEXTURE_2D,e.TEXTURE_MAX_ANISOTROPY_EXT,4); }
-  try{ for(let n=0;n<h/B;n++){ const m=await bande(); if(!m)throw Error(url); await DOUX.suite(); lie(); gl.texSubImage2D(gl.TEXTURE_2D,0,0,m[0],w,B,one?gl.RED:gl.RGBA,gl.UNSIGNED_BYTE,m[1]); } await DOUX.suite(); lie(); gl.generateMipmap(gl.TEXTURE_2D); return t; }catch(e){ gl.deleteTexture(t); throw e; }finally{ fin(); } }
+  try{ for(let n=0;n<h/B;n++){ const m=await bande(); if(!m)throw Error(url); if(!charge||n%8===7)await DOUX.suite(); lie(); gl.texSubImage2D(gl.TEXTURE_2D,0,0,m[0],w,B,one?gl.RED:gl.RGBA,gl.UNSIGNED_BYTE,m[1]); } await DOUX.suite(); lie(); gl.generateMipmap(gl.TEXTURE_2D); return t; }catch(e){ gl.deleteTexture(t); throw e; }finally{ fin(); } }
 function arr(fmt){ const t=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY,t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY,1,fmt,1024,1024,NS);
   for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D_ARRAY,k,v); return t; }
 
@@ -276,7 +278,7 @@ $('ez').onclick=()=>ecOpen(); $('bk').onclick=()=>ecOpen();
 
 /* ---------- Écran d'entrée ---------- */
 let homeSure=false;
-function gate(o){ if(o)visites($('gv')); if($('gate').hidden===!o)return; $('gate').hidden=!o; document.body.classList.toggle('gated',o); resize(); if(o)cam.h=homeH; dirty=true; }
+function gate(o){ if(o)visites($('gv')); if($('gate').hidden===!o)return; $('gate').hidden=!o; document.body.classList.toggle('gated',o); if(!o&&accQ<1)fin=finMax=clamp(Math.sqrt(8e5/(cv.width*cv.height))*accQ*1.2,.4,fin); resize(); if(o)cam.h=homeH; dirty=true; }
 function setHome(c,sure,geo){ homeCity=c; homeSure=sure; $('gq').value=sure?c.n:''; $('gx').hidden=!sure; $('gk').hidden=sure;
   $('gh').textContent=!c?'':sure?(geo?'Ville trouvée par votre position. ':'')+'La visite y passera.':'Sans choix, la visite partira de '+c.n+', d’après votre fuseau horaire.'; }
 const saveHome=c=>{try{c?localStorage.setItem('terre-chez',JSON.stringify([c.n,c.la,c.lo,c.p,c.i,c.z,c.g||''])):(localStorage.removeItem('terre-chez'),localStorage.removeItem('terre-ville'))}catch(e){}};
@@ -293,7 +295,7 @@ $('gf').parentNode.onclick=e=>{ if($('gate').classList.contains('ed')&&!$('gf').
 /* Petites villes et villages : chargés après le globe. Fuseau repris de la grande ville la plus proche du même pays. */
 const nearIn=(l,la,lo)=>{ const v=vec(la,lo); let m=-2,r=null; for(const c of l){const d=dot(c.v,v);if(d>m){m=d;r=c;}} return r; };
 const zoneOf=(la,lo,i)=>{ const l=cities.filter(c=>c.i===i); return nearIn(l.length?l:cities,la,lo).z; };
-const villesOK=()=>villesOK.p||=fetch('villes.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(l=>{ villes=l.map(a=>mkCity([a[0],a[1],a[2],a[3],a[4],,a[5]],null)); if($('gate').classList.contains('ed'))gateFind(); }).catch(()=>{villesOK.p=null;});
+const villesOK=()=>villesOK.p||=prend('villes.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(l=>{ villes=l.map(a=>mkCity([a[0],a[1],a[2],a[3],a[4],,a[5]],null)); if($('gate').classList.contains('ed'))gateFind(); }).catch(()=>{villesOK.p=null;});
 /* Géolocalisation : seulement quand la page est ouverte seule (un artefact ne peut pas demander la position). La position reste sur l'appareil. */
 const GEO=top===self&&isSecureContext&&!!navigator.geolocation;
 function locate(){ if(!GEO)return; const id=geoOn=Date.now(); $('gh').textContent='Recherche de votre position… Autorisez-la si le téléphone le demande.';
@@ -519,7 +521,7 @@ function go(la,lo,h,roll=0){ h=clamp(h,HMIN,tour?24:HMAX); let dl=((lo-cam.lo+54
 
 /* ---------- Le ciel de ce soir ---------- */
 let starsRaw=null,skyC=null,skyKeep=null;
-const etoiles=()=>etoiles.p||=fetch('stars.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(st=>{ const sa=new Float32Array(st.length*4); st.forEach((s,i)=>{sa[i*4]=s[0]*R/100;sa[i*4+1]=s[1]*R/100;sa[i*4+2]=s[2]/10;sa[i*4+3]=s[3]/10;}); VAO.star=gl.createVertexArray();gl.bindVertexArray(VAO.star);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,sa,gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0);gl.bindVertexArray(null); starsRaw=st;nStar=st.length;dirty=true; }).catch(e=>{etoiles.p=null;throw e;});
+const etoiles=()=>etoiles.p||=prend('stars.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(st=>{ const sa=new Float32Array(st.length*4); st.forEach((s,i)=>{sa[i*4]=s[0]*R/100;sa[i*4+1]=s[1]*R/100;sa[i*4+2]=s[2]/10;sa[i*4+3]=s[3]/10;}); VAO.star=gl.createVertexArray();gl.bindVertexArray(VAO.star);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,sa,gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0);gl.bindVertexArray(null); starsRaw=st;nStar=st.length;dirty=true; }).catch(e=>{etoiles.p=null;throw e;});
 function skyOpen(at,look){ if(!starsRaw){etoiles().catch(()=>{starsRaw=[];}).then(()=>skyOpen(at,look));return;} close(); if(!$('pi').hidden)issPanel(false); if(!$('pm').hidden)moonPanel(false); if(!SAT.iss)SAT.loadISS().catch(()=>{});
   skyC=pin&&!pin.q&&pin.c||homeCity; skyC.z||=zoneOf(skyC.la,skyC.lo,skyC.i); skyKeep={now,live,mode}; setMode('h');
   if(at){live=false;setPlay(false);now=at;} else if(alt(skyC.v,now)>-10){ let t=now; for(let i=0;i<150&&alt(skyC.v,t)>-17;i++)t+=6e5; if(alt(skyC.v,t)<=-12){live=false;setPlay(false);now=t;} }
@@ -736,7 +738,7 @@ let clicT=0; document.addEventListener('click',()=>{clicT=performance.now();},tr
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||b.closest('#gv,#vl,#fv,#vr,#zo')||tour&&b.id!=='tq')return;BRUIT.clicSi(/^(mx|ix|mtx|ptx|slx|dmx|yx|fx|cx|gx)$/.test(b.id)?'ferme':'clic',clicT);});
 
 /* ---------- Boucle ---------- */
-let accQ=1,accL=0,accR=0,accD=16,accT=0; // écran d'accueil : finesse, images lentes, images rapides, pas lissé
+let charge=0,accQ=1,accL=0,accR=0,accS=0,accD=16,accT=0,accB=0,accFixe=false; // charge : 1 préparation derrière l'écran de chargement, 2 essai de fluidité, 0 visible ; // écran d'accueil : finesse, images lentes, images rapides, pas lissé
 let vrai=0,qK=0,last=0,liveT=0,slow=0,fast=0,heavy=0,wasBusy=false;
 function frame(ts){
   requestAnimationFrame(frame); const raw=ts-last, dt=Math.min(raw,60); last=ts; vrai=Math.min(raw,240); if(!ready)return; let anim=false;
@@ -758,8 +760,10 @@ function frame(ts){
   if((anim||pts.size)&&wasBusy&&lieu&&raw<(qK?3000:250)){ if(raw>30)slow+=qK&&raw>70?5:1; else if(raw<20)fast++; const nb=qK?18:40; if(slow+fast>nb){ if(slow>nb*.6&&q>.5){q=Math.max(.5,q*.85);setQ();} slow=fast=0; } } wasBusy=anim||pts.size>0; RELIEF.eco=qK>0&&q<.8;
   if(!lieu){ if(anim||pts.size||!$('gate').hidden&&!calm)calmeT=ts; const v=!$('gate').hidden?Math.min(1,Math.sqrt(8e5/(cv.width*cv.height)))*accQ:ts-calmeT<160?fin:1; if(v!==mq){mq=v;dirty=true;} }
   if(!$('gate').hidden){ // la Terre tourne derrière l'accueil : finesse réglée sur la vitesse de l'appareil, 60 images par seconde au plus, mouvement lissé
-    if(raw<250){ if(raw>24)accL++; else accR++; if(accL+accR>=16){ if(accL>7)accQ=Math.max(.4,accQ*.82); accL=accR=0; } }
-    if(ts-accT<14&&!fly&&!pts.size)return; const d=Math.min(ts-accT,60); accT=ts; accD+=(d-accD)*.12; if(!fly&&!pts.size&&!calm){cam.lo=((cam.lo+accD*.0035+540)%360)-180;dirty=true;anim=true;} }
+    if(charge===1){ if(ts-accT<400)return; accT=ts; }
+    else { // une image sur 8 au plus peut être lente ; sinon la finesse baisse d'un coup à la valeur qu'il faut, et si rien n'y fait la Terre reste immobile
+      if(raw<1500&&!document.hidden){ accS+=raw; if(raw>24)accL++; accR++; if(accR>=(charge?8:16)||accS>500){ if(accL>accR/8+.9||accS>500){ accB=0; if(accQ>.4)accQ=Math.max(.4,accQ*clamp(Math.sqrt(15*accR/accS),.5,.85)); else if(accS/accR>30)accFixe=true; } else accB++; accL=accR=accS=0; } }
+      if(ts-accT<12&&!fly&&!pts.size)return; const d=Math.min(ts-accT,60); accT=ts; accD+=(d-accD)*.12; if(!fly&&!pts.size&&!calm&&!accFixe){cam.lo=((cam.lo+accD*.0035+540)%360)-180;dirty=true;anim=true;} } }
   if(SYS.on){ SYS.tick(dt,now); if(SYS.on){ if(dirty||SYS.dirty||playing){dirty=false;ui();SYS.draw(now,playing||tour&&tour.s.b[tour.b].v>99,dt);} if(ts>infoT){infoT=ts+(playing?250:1000);info();} return; } }
   if(CIEL.on){ if(dirty||CIEL.dirty){dirty=false;ui();CIEL.draw(now);infoT=Math.min(infoT,ts+120);} if(ts>infoT){infoT=ts+1000;info();} return; }
   if(evF&&evTick(dt))return;
@@ -777,7 +781,7 @@ async function start(saved){
   try{ Object.assign(opt,JSON.parse(localStorage.getItem('terre-opt')||'{}')); }catch(e){}
   for(const [i,k] of [['on','names'],['ob','borders'],['om','moon']])$(i).checked=!!opt[k]; for(const [i,k] of FXK)$(i).checked=!!opt[k]; setBg(opt.bg|0);
   $('play').innerHTML=ICON.play; setSpeed(3600); setMode('h'); resize(); cam.h=homeH; view(); ui();
-  let got=0; const total=277834, on=n=>{got+=n;$('pg').value=Math.min(1,got/total);$('lt').textContent='Images satellite : '+(got/1e6).toFixed(1).replace('.',',')+' sur '+(total/1e6).toFixed(1).replace('.',',')+' Mo';};
+  avance('day.jpg','night.jpg','relief.jpg','stars.json','villes.json'); const on=()=>{};
   try{
     const ES={g:[VS_GLOBE,FS_GLOBE],c:[VS_GLOBE,FS_COPY]},EL=P_APRES;
     const J=u=>fetch(u).then(r=>{if(!r.ok)throw Error(u);return r.json()}), v1=Object.values(ES).concat(FX_PROGS).map(a=>prepare(...a));
@@ -793,22 +797,24 @@ async function start(saved){
   // vue de départ : le fuseau du téléphone
   const h=cities.filter(c=>c.z===zone).sort((a,b)=>b.p-a.p)[0]; let sv=null; guess=h||cities[0]; try{ const a=JSON.parse(localStorage.getItem('terre-chez')||'null'); if(a)sv=mkCity(a,a[5]); else{const [n,la]=(localStorage.getItem('terre-ville')||'').split('|');sv=n&&cities.find(c=>c.n===n&&Math.abs(c.la-la)<.01);} }catch(e){} gateChips(); setHome(sv||guess,!!sv); { const c=homeCity;cam.lo=c.lo;cam.la=clamp(c.la*.55,-35,35); }
   if(saved&&saved.cam){ Object.assign(cam,saved.cam); pin=saved.pin&&{...saved.pin,c:cities.find(c=>c.n===saved.pin.n&&c.la===saved.pin.la)}; if(!saved.live){live=false;now=saved.now;} if(saved.mode)setMode(saved.mode); }
-  ready=dirty=true; $('load').classList.add('off'); if(!(saved&&saved.cam)){gate(true);if(!sv)locate();}
-  document.fonts&&document.fonts.ready.then(()=>{cities.forEach(c=>c.w=0);dirty=true;}); suiteDepart();
+  ready=dirty=true; const acc=!(saved&&saved.cam); if(acc){charge=1;gate(true);} avancee(.15);
+  document.fonts&&document.fonts.ready.then(()=>{cities.forEach(c=>c.w=0);dirty=true;}); await suiteDepart(); charge=0; accT=0; $('load').classList.add('off'); if(acc&&!sv&&!$('gate').hidden)locate();
 }
-// Le reste arrive après l'affichage, une chose à la fois et dans les temps morts, pour que rien ne saccade
+function avancee(v){ $('pg').firstChild.style.transform='scaleX('+v+')'; $('pg').setAttribute('aria-valuenow',Math.round(v*100)); }
+// Tout est préparé derrière l'écran de chargement (12 secondes au plus), puis la Terre tourne cachée le temps de régler sa finesse ; elle n'apparaît qu'une fois fluide
 async function suiteDepart(){
-  const pause=()=>new Promise(r=>self.requestIdleCallback?requestIdleCallback(r,{timeout:600}):setTimeout(r,60)), J=u=>fetch(u).then(r=>{if(!r.ok)throw Error(u);return r.json()});
+  const dodo=ms=>new Promise(r=>setTimeout(r,ms)), T0=performance.now();
   const fin1=(k,u,one)=>texDoux(u,one).then(t=>{ if(!t)return; const o=TX[k]; TX[k]=t; gl.deleteTexture(o); dirty=true; });
-  const L=[async()=>{ for(const k in P_APRES){ const a=P_APRES[k]; if(Object.getOwnPropertyDescriptor(P,k).get){ await compiles([prepare(...a)]); P[k]; await pause(); } } },
+  const L=[async()=>{ await compiles(Object.values(P_APRES).map(a=>prepare(...a))); for(const k in P_APRES)P[k]; },
     ()=>document.fonts&&Promise.all([400,500,600].map(w=>document.fonts.load(w+' 14px Barlow'))).then(()=>{cities.forEach(c=>c.w=0);dirty=true;}),
-    ()=>fin1('d','day.jpg'),
-    ()=>etoiles(),
-    ()=>fin1('n','night.jpg',1), ()=>fx.need(),
+    ()=>fin1('d','day.jpg').then(()=>fin1('n','night.jpg',1)).then(()=>fin1('r','relief.jpg')),
+    ()=>etoiles().catch(e=>{setTimeout(()=>etoiles().catch(()=>{}),2e4);throw e;}),
+    async()=>{ fx.need(); await DIRECT.idx().catch(()=>{}); for(let i=0;i<60&&fx.attend;i++){dirty=true;await dodo(100);} },
     ()=>MOON.load('moon.jpg').then(i=>{gl.activeTexture(gl.TEXTURE10);TX.moon=tex(i);dirty=true;moonInfo();}),
-    ()=>fin1('r','relief.jpg'), ()=>borders(), ()=>loadOrb(), ()=>loadQ(), ()=>villesOK(), ()=>RELIEF.chauffe(gl,prog)];
-  for(const f of L){ await pause(); try{ await f(); }catch(e){ if(f===L[3])setTimeout(()=>etoiles().catch(()=>{}),2e4); } }
-  accQ=Math.min(1,accQ*1.25);
+    ()=>borders(), ()=>loadOrb(), ()=>loadQ(), ()=>villesOK(), ()=>RELIEF.chauffe(gl,prog), ()=>aper&&aper.catch(()=>{})];
+  let n=0; await Promise.race([dodo(12000),Promise.all(L.map(f=>(async()=>f())().catch(()=>{}).then(()=>{avancee(.15+.8*++n/L.length);})))]);
+  if(charge){ charge=2; accL=accR=accS=accB=0; const t=performance.now(); while(performance.now()-t<1500&&accB<2&&!accFixe&&!document.hidden)await dodo(50); }
+  avancee(1); await dodo(200);
 }
 let rz=0; addEventListener('resize',()=>{const far=Math.abs(cam.h-homeH)<.3;resize();if(far)cam.h=homeH;infoT=0;});
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;fail('L’affichage 3D a été interrompu. Reprise…');}); cv.addEventListener('webglcontextrestored',()=>location.reload());

@@ -120,7 +120,7 @@ function makeFX(gl,prog,opt,pick,tick){
     // pluie en mm sur 3 h et nuages en %, au point de grille le plus proche
     ciel:(la,lo)=>{ if(!A)return null; const i=((181+Math.round(90-la))*360+Math.round(lo+540)%360)*4,g=(mix<.5?A:B).g.d; return {p:(g[i]/255)**2*60,O:(g[i+1]/255)**2*20>1.5,N:g[i+2]/2.55}; },
     water:(la,lo)=>{if(!sea)return null;const i=(Math.min(719,(90-la)*4|0)*1440+(((lo+180)*4|0)%1440))*4;return sea.d[i]?sea.d[i+2]/6.8-3:null},
-    get active(){return !!(opt.wind||opt.cur||opt.planes||opt.aur||opt.bolts)}, get out(){return out}, get meta(){return meta}, get seaT(){return sea&&sea.t||Date.UTC(2026,11,22)}, get ready(){return !!A}, get sea(){return !!sea},
+    get active(){return !!(opt.wind||opt.cur||opt.planes||opt.aur||opt.bolts)}, get out(){return out}, get attend(){return !!(opt.wind||opt.bolts||opt.bg)&&(!A||[...fr.values()].some(o=>!o.g))}, get meta(){return meta}, get seaT(){return sea&&sea.t||Date.UTC(2026,11,22)}, get ready(){return !!A}, get sea(){return !!sea},
     slower(){dens=Math.max(.3,dens*.75)},
     bind(u){ const b=(i,t)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);}; const m=opt.bg===2?(sea?2:0):opt.bg&&A?opt.bg:0; b(7,A?A.g.tex:blank);b(8,B?B.g.tex:blank);b(4,sea?sea.tex:blank);
       gl.uniform1i(u.bgm,m);gl.uniform1f(u.mxm,mix);gl.uniform3fv(u['ramp[0]'],RGB[['air','air','sea','rain','rain'][m]]);gl.uniform1f(u.veil,(opt.wind&&A||opt.cur&&sea)?.8:1); },
