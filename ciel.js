@@ -15,7 +15,7 @@ const CIEL=(()=>{
   const col=b=>b<-1?'#b9cdff':b<2?'#d5e0ff':b<6?'#ffffff':b<10?'#fff0d2':b<14?'#ffd9a6':'#ffbe85';
   const hill=a=>1.1+.7*Math.sin(a*R*3+1)+.5*Math.sin(a*R*7+2)+.3*Math.sin(a*R*17)+.16*Math.sin(a*R*41);
   const DIR=['nord','nord-est','est','sud-est','sud','sud-ouest','ouest','nord-ouest'],dir=a=>{const d=DIR[Math.round(((a%360+360)%360)/45)%8];return (/^[eo]/.test(d)?'à l’':'au ')+d;};
-  const sph=(a,h)=>{const c=Math.cos(h*R);return [c*Math.cos(a*R),-c*Math.sin(a*R),Math.sin(h*R)];}, azal=v=>[((Math.atan2(-v[1],v[0])/R)%360+360)%360,Math.asin(Math.max(-1,Math.min(1,v[2])))/R];
+  let trace=null; const sph=(a,h)=>{const c=Math.cos(h*R);return [c*Math.cos(a*R),-c*Math.sin(a*R),Math.sin(h*R)];}, azal=v=>[((Math.atan2(-v[1],v[0])/R)%360+360)%360,Math.asin(Math.max(-1,Math.min(1,v[2])))/R];
   function size(){ W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,2);cv.width=W*D;cv.height=H*D;dirty=true; }
   // positions des astres mobiles pour l'instant affiché
   function bodies(ms){ const T=A.MakeTime(new Date(ms)),o=[]; const add=(b,n,c)=>{ const e=A.Equator(b,T,obs,true,true),h=A.Horizon(T,obs,e.ra,e.dec,'normal'); let m=0;try{m=b==='Moon'||b==='Sun'?0:A.Illumination(b,T).mag;}catch(e){} o.push({b,n,c,az:h.azimuth,al:h.altitude,v:sph(h.azimuth,h.altitude),m}); };
@@ -53,6 +53,7 @@ const CIEL=(()=>{
       if(L>3)for(const c of data.c){ if(c.n!==sel&&c.k>(fov>60?2:3))continue; const v=hor(c.v),h=azal(v); if(h[1]<4)continue; const p=P(v); if(!inn(p))continue; x.font='400 13px Barlow,system-ui,sans-serif'; const w=x.measureText(c.n).width/2; if(text(c.n,p[0]-w,p[1],'400 13px Barlow,system-ui,sans-serif',c.n===sel?'#ffd08a':'#9db4e6',c.n===sel?1:.75,c.n===sel))hits.push({n:c.n,p,o:{al:h[1],az:h[0],c:1}}); } }
     x.textAlign='center'; [['N',0],['NE',45],['E',90],['SE',135],['S',180],['SO',225],['O',270],['NO',315]].forEach(([t,a])=>{ const p=P(sph(a,-3.4)); if(inn(p)){x.font=(t.length<2?'600 17':'500 13')+'px Barlow,system-ui,sans-serif';x.fillStyle=t.length<2?'#fff':'#b8c0ce';x.fillText(t,p[0],p[1]);} }); x.textAlign='left';
     if(sel){ const h=hits.find(h=>h.n===sel); if(h){x.strokeStyle='#ffd08a';x.lineWidth=1.5;x.beginPath();x.arc(h.p[0],h.p[1],h.o.c===1?0:(h.o.r||4)+7,0,7);x.stroke();} }
+    if(trace){ let q=null; for(const o of trace){ const p=P(sph(o.az,o.al)); if(q&&p&&inn(p,80)&&inn(q,80)){ x.strokeStyle='#8dffc4';x.globalAlpha=o.vis?.95:.3;x.lineWidth=o.vis?2.4:1.4;x.setLineDash(o.vis?[]:[3,6]);x.beginPath();x.moveTo(q[0],q[1]);x.lineTo(p[0],p[1]);x.stroke(); } q=p; } x.setLineDash([]);x.globalAlpha=1; for(const o of trace)if(o.n){ const p=P(sph(o.az,o.al)); if(!inn(p))continue; x.fillStyle='#8dffc4';x.beginPath();x.arc(p[0],p[1],4,0,7);x.fill(); text(o.n,p[0]-16,p[1]+20,'600 14px Barlow,system-ui,sans-serif','#8dffc4',1,true); } }
     list=vis.filter(o=>o.b!=='Sun'&&o.al>4).sort((a,b)=>a.m-b.m).map(o=>o.b==='Moon'?'la Lune':o.b==='ISS'?'l’ISS':o.n).join(', '); }
   function pickAt(X,Y){ let b=null,m=30; for(const h of hits){const d=Math.hypot(h.p[0]-X,h.p[1]-Y)-(h.o.b?6:0);if(d<m){m=d;b=h;}}
     // sinon, le tracé de constellation le plus proche du doigt
@@ -77,5 +78,5 @@ const CIEL=(()=>{
   function zoom(f){ fov=Math.min(110,Math.max(18,fov*f));dirty=true; }
   cv.addEventListener('keydown',e=>{const k={ArrowLeft:[-6,0],ArrowRight:[6,0],ArrowUp:[0,5],ArrowDown:[0,-5]}[e.key];if(!k)return;az=(az+k[0]+360)%360;al=Math.min(88,Math.max(8,al+k[1]));dirty=true;e.preventDefault();});
   addEventListener('resize',()=>{if(on)size();});
-  return {zoom,vue(){zoom(78/fov);},open,close,draw,say,when,get on(){return on},get dirty(){return dirty},get sel(){return sel},get list(){return list},get view(){return {az,al,fov,obj,sunAl}}};
+  return {set trace(v){trace=v;dirty=true;},zoom,vue(){zoom(78/fov);},open,close,draw,say,when,get on(){return on},get dirty(){return dirty},get sel(){return sel},get list(){return list},get view(){return {az,al,fov,obj,sunAl}}};
 })();
