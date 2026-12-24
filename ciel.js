@@ -78,5 +78,5 @@ const CIEL=(()=>{
   function zoom(f){ fov=Math.min(110,Math.max(18,fov*f));dirty=true; }
   cv.addEventListener('keydown',e=>{const k={ArrowLeft:[-6,0],ArrowRight:[6,0],ArrowUp:[0,5],ArrowDown:[0,-5]}[e.key];if(!k)return;az=(az+k[0]+360)%360;al=Math.min(88,Math.max(8,al+k[1]));dirty=true;e.preventDefault();});
   addEventListener('resize',()=>{if(on)size();});
-  return {set trace(v){trace=v;dirty=true;},zoom,vue(){zoom(78/fov);},open,close,draw,say,when,get on(){return on},get dirty(){return dirty},get sel(){return sel},get list(){return list},get view(){return {az,al,fov,obj,sunAl}}};
+  return {set trace(v){trace=v;dirty=true;},zoom,vue(){zoom(78/fov);},open,close,draw,say,when,get on(){return on},get dirty(){return dirty},get sel(){return sel},get list(){return list},pose(a,b,f){az=a;al=b;fov=f;dirty=true;},get view(){return {az,al,fov,obj,sunAl}}};
 })();
