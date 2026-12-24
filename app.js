@@ -25,7 +25,7 @@ const opt={names:1,borders:0,moon:1,wind:quiet,cur:0,planes:0,aur:quiet,bolts:qu
 let tour=null,follow=false,sunNow=[1,0,0],moonNow=null;
 let fx=null,fbo=null,rate=0; const FXK=[['aw','wind'],['ac','cur'],['ap','planes'],['aa','aur'],['ae','bolts'],['ai','iss'],['at','sats'],['aq','quakes'],['acy','cy'],['avo','vo'],['afe','fe'],['afu','fu']];
 let issNow=null,issXY=null,satV=null,satN=0,satPin=-1,satId=null;
-let evNet=1,W=1,Ht=1,dpr=1,q=1,foc=1,cx=0,cy=0,basis=null,homeH=6;
+let evNet=1,evP=false,evI=0,W=1,Ht=1,dpr=1,q=1,foc=1,cx=0,cy=0,basis=null,homeH=6;
 
 const satA=[1,1,1,1,1,1,1];
 const ecPC=()=>W>=760, barH=()=>!$('gate').hidden?0:ec?$('ecB').offsetHeight:tour?$('tour').offsetHeight:$('bar').offsetHeight+($('pm').hidden?0:$('pm').offsetHeight+8)+($('pi').hidden?0:$('pi').offsetHeight+8)+[$('mt'),$('pt')].reduce((s,e)=>s+(e.hidden?0:e.offsetHeight+8+($('live').classList.contains('on')?0:42)),0);
@@ -35,9 +35,9 @@ function resize(){
   foc=Math.max(Ht,W)*1.15; cx=W/2; cy=free/2+($('pm').hidden&&$('pi').hidden&&!tour&&$('gate').hidden?18:0);
   const rad=Math.min(W*.46,(free-110)*.5); homeH=clamp(Math.sqrt(1+(foc/Math.max(rad,60))**2)-1,1.5,HMAX-1);
   lab.width=W*dpr;lab.height=Ht*dpr; const s=$('sky');s.width=s.clientWidth*dpr;s.height=18*dpr;
-  skyKey=''; setQ(); if(ec){ecCourbe();if(ec.f===1)ecPose();}
-  // grands écrans : le globe en mouvement est calculé sur 1,8 million de points au plus, les lieux en 3D sur 2,4
-  { const n=W*Ht*dpr*dpr,f=Math.min(1,Math.sqrt(1.8e6/n)); if(!fin||f<fin)fin=finMax=f; evNet=Math.min(1,Math.sqrt(4e6/n)); if(evQ===1)evQ=Math.min(1,Math.sqrt(1.6e6/n)); }
+  skyKey=''; evP=false; q=1; setQ(); if(ec){ecCourbe();if(ec.f===1)ecPose();}
+  // grands écrans : le globe en mouvement est calculé sur 1,8 million de points au plus
+  { const n=W*Ht*dpr*dpr,f=Math.min(1,Math.sqrt(1.8e6/n)); if(!fin||f<fin)fin=finMax=f; }
 }
 function setQ(){ cv.width=Math.round(W*dpr*q); cv.height=Math.round(Ht*dpr*q); dirty=true; }
 function view(){
@@ -117,7 +117,7 @@ function camU(u,s){ gl.uniform3fv(u.ro,basis.ro);gl.uniform3fv(u.cR,basis.R);gl.
 // mq : finesse du globe pendant qu'il bouge (sans toucher à la taille du canevas) ; à l'arrêt, il est redessiné en pleine finesse
 let mq=1,mqA=1,fin=0,finMax=1,calmeT=0;
 function target(){ if(fbo&&fbo.w===cv.width&&fbo.h===cv.height)return; if(fbo){gl.deleteTexture(fbo.t);gl.deleteFramebuffer(fbo.f);} const t=gl.createTexture(),f=gl.createFramebuffer(); gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,t);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,cv.width,cv.height);for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v); gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0); fbo={t,f,w:cv.width,h:cv.height}; }
-function show(dt){ gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.disable(gl.BLEND); gl.viewport(0,0,cv.width,cv.height); gl.useProgram(P.c.p); gl.uniform1i(P.c.u.t,9); gl.uniform2f(P.c.u.k,mqA/cv.width,mqA/cv.height); gl.uniform2f(P.c.u.m,(cv.width*mqA-.5)/cv.width,(cv.height*mqA-.5)/cv.height); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D,fbo.t); gl.bindVertexArray(VAO.none); gl.drawArrays(gl.TRIANGLES,0,3);
+function show(dt){ gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.disable(gl.BLEND); gl.viewport(0,0,cv.width,cv.height); gl.useProgram(P.c.p); gl.uniform1i(P.c.u.t,9); gl.uniform2f(P.c.u.k,mqA/cv.width,mqA/cv.height); gl.uniform1f(P.c.u.s,0); gl.uniform2f(P.c.u.m,(cv.width*mqA-.5)/cv.width,(cv.height*mqA-.5)/cv.height); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D,fbo.t); gl.bindVertexArray(VAO.none); gl.drawArrays(gl.TRIANGLES,0,3);
   if(scOn()&&scAl()===1){drawScene(cv.width/W);return;}
   if(fx&&fx.active){ const s=cv.width/W; gl.viewport(0,0,cv.width,cv.height); fx.draw({b:basis,h:cam.h,foc,cx,cy,w:W,sun:sunNow},dt,camU,s,playing?speed:0); gl.bindVertexArray(null); } if(ec)ecPeint(); else { const r=tvTrou(); if(r)cielPeint(r,ECLIPSE.vu(now,LOUXOR),tvA); } if(scOn())drawScene(cv.width/W); }
 function draw(dt){
@@ -264,7 +264,7 @@ function satArt(){ if(!tour||!opt.sats||!SAT.el)return; const b=tour.s.b[tour.b]
       const t=(tour.el*.7)%1; lx.strokeStyle='#ffd08a';lx.lineWidth=2;lx.globalAlpha=1-t;lx.beginPath();lx.arc(o[0],o[1],5+t*16,0,7);lx.stroke();lx.globalAlpha=1;lx.fillStyle='#ffd08a';lx.beginPath();lx.arc(o[0],o[1],4.5,0,7);lx.fill();lx.font='600 16px Barlow,system-ui,sans-serif';lx.strokeStyle='#000c';lx.lineWidth=4;const w=lx.measureText(homeCity.n).width,x=clamp(o[0]-w/2,8,W-w-8);lx.strokeText(homeCity.n,x,o[1]+20);lx.fillText(homeCity.n,x,o[1]+20); } } }
 /* Simulation d'éclipse */
 const scUn=()=>Math.min(W/2,(Ht-barH())/3), scOn=()=>evF?evF.a>0:tour&&tour.sa>0, scAl=()=>evF?evF.a:tour.sa;
-function drawScene(s){ if(evF||tour.sc===3){ RELIEF.draw(scAl(),W,Ht,evF?Ht-30:Ht-barH(),(t,al,w,h)=>{gl.viewport(0,0,cv.width,cv.height);gl.enable(gl.BLEND);gl.blendColor(0,0,0,al);gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA);gl.useProgram(P.c.p);gl.uniform1i(P.c.u.t,9);gl.uniform2f(P.c.u.k,w/cv.width/cv.width,h/cv.height/cv.height);gl.uniform2f(P.c.u.m,(w-.5)/cv.width,(h-.5)/cv.height);gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,t);gl.bindVertexArray(VAO.none);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindVertexArray(null);gl.disable(gl.BLEND);}); return; }
+function drawScene(s){ if(evF||tour.sc===3){ RELIEF.draw(scAl(),W,Ht,evF?Ht-30:Ht-barH(),(t,al,w,h)=>{gl.viewport(0,0,cv.width,cv.height);gl.enable(gl.BLEND);gl.blendColor(0,0,0,al);gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA);gl.useProgram(P.c.p);gl.uniform1i(P.c.u.t,9);gl.uniform2f(P.c.u.k,w/cv.width/cv.width,h/cv.height/cv.height);gl.uniform1f(P.c.u.s,w<cv.width?1.1:0);gl.uniform2f(P.c.u.m,(w-.5)/cv.width,(h-.5)/cv.height);gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,t);gl.bindVertexArray(VAO.none);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindVertexArray(null);gl.disable(gl.BLEND);}); return; }
   const p=P.e,u=p.u; gl.useProgram(p.p); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.uniform1i(u.tDay,0);gl.uniform1i(u.tNight,1);gl.uniform1i(u.tMoon,10); [[0,TX.d],[1,TX.n],[10,TX.moon]].forEach(([i,t])=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t||null);});
   gl.uniform2f(u.ctr,cx*s,(Ht-cy)*s);gl.uniform1f(u.un,scUn()*s);gl.uniform1f(u.al,tour.sa);gl.uniform1f(u.tm,performance.now()/1000%1000);gl.uniform1f(u.th,tour.th);gl.uniform1i(u.md,tour.sc); const e=ECLIPSE.seen(now); gl.uniform1f(u.fr,e.fr);gl.uniform1f(u.rr,e.rr);gl.uniform2f(u.mo,...e.mo); gl.uniform3f(u.hz,-99,0,1); gl.bindVertexArray(VAO.none);gl.drawArrays(gl.TRIANGLES,0,3); gl.bindVertexArray(null); }
 // pendant la visite : l'ombre avance sur le globe, et un encadré montre le Soleil vu de Louxor au même instant
@@ -853,7 +853,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
 
 /* ---------- Boucle ---------- */
 let charge=0,accQ=1,accL=0,accR=0,accS=0,accD=16,accT=0,accB=0,accFixe=false; // charge : 1 préparation derrière l'écran de chargement, 2 essai de fluidité, 0 visible ; // écran d'accueil : finesse, images lentes, images rapides, pas lissé
-let evS=0,evN=0,evB=0,evT=0,evMax=1,vrai=0,qK=0,last=0,liveT=0,slow=0,fast=0,heavy=0,wasBusy=false;
+let evS=0,evD=[],evB=0,evT=0,evMax=1,vrai=0,qK=0,last=0,liveT=0,slow=0,fast=0,heavy=0,wasBusy=false;
 let capQ=null;
 function frame(ts){ trame(ts); if(capQ&&ready&&!--capQ.n){const f=capQ.f;capQ=null;f(capture());} else if(capQ){dirty=true;if(evF)evF.ch=true;} }
 function trame(ts){
@@ -866,7 +866,9 @@ function trame(ts){
   if(fly){ const f=fly; f.t+=dt; let k=Math.min(f.t/f.d,1); const e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2; if(f.track&&now!==f.n0){const c=trackCam();f.la=c[0];f.dl=((c[1]-f.a.lo+540)%360)-180;f.n0=now;} const r=f.sep?ease(clamp((k-.25)/.75,0,1)):e,z=f.sep?ease(Math.min(1,k/.6)):e; cam.la=f.a.la+(f.la-f.a.la)*r; cam.lo=((f.a.lo+f.dl*r+540)%360)-180; cam.h=Math.exp(Math.log(f.a.h)*(1-z)+Math.log(f.h)*z)+f.up*Math.sin(Math.PI*e)**2; cam.br=f.a.br*(1-r)+f.br*r; dirty=anim=true; if(k===1){follow=f.track||false;fly=null;infoT=0;} }
   if(tour){tourTick(dt);anim=true;}
   if(evF&&(evF.a<1||evF.mv))anim=true;
-  { const h=evF||tour&&tour.sc===3&&tour.sa>0; if(!!h!==!!qK){qK=h?1:0;slow=fast=0;} }
+  { const h=evF||tour&&tour.sc===3&&tour.sa>0; if(!!h!==!!qK){qK=h?1:0;slow=fast=0;}
+    // lieu entièrement affiché : toile à la vraie finesse de l'écran (4 millions de points au plus) ; retour à la normale dès qu'il s'efface
+    const pl=h&&(evF?evF.a>=1:tour.sa>=1); if(pl!==evP&&(pl||evP)){ evP=pl; q=pl?Math.min(Math.min(devicePixelRatio||1,3)/dpr,Math.sqrt(4e6/(W*Ht*dpr*dpr))):1; setQ(); if(evF)evF.ch=true; if(pl&&!evI){evI=1;evQ=Math.min(1,Math.sqrt(1.9e6/(cv.width*cv.height)));} } }
   if(follow&&dirty){ const c=trackCam(); cam.la=c[0];cam.lo=c[1];if(follow!=='iss')cam.h=c[2]; }
   DOUX.pas=evF&&!evF.pret&&!fly||tour&&tour.vol&&!fly?14:4;
   if(!$('pi').hidden&&ts>issT){issT=ts+400;issInfo();}
@@ -875,7 +877,8 @@ function trame(ts){
   const lieu=qK||SYS.on; if((anim||pts.size)&&wasBusy&&!lieu&&raw<250){ if(raw>24)slow++;else if(raw<18.5)fast++; if(slow+fast>=14){ if(slow>7){ finMax=fin=Math.max(.4,fin*.84); slow=fast=0; } else if(slow>1||fin>=finMax)slow=fast=0; } }
   if((anim||pts.size)&&wasBusy&&SYS.on&&raw<250){ if(raw>30)slow++; else if(raw<20)fast++; if(slow+fast>40){ if(slow>24&&q>.5){q=Math.max(.5,q*.85);setQ();} slow=fast=0; } }
   // lieux en 3D : finesse pendant le mouvement, réglée sur la durée des huit dernières images ; image nette dès l'arrêt
-  if(qK){ const bouge=anim||pts.size>0; if(bouge&&wasBusy&&raw<3000){ evS+=raw; if(++evN>=8||evS>600){ const m=evS/evN; if(m>19.5&&evQ>.42){evMax=evQ;evQ=Math.max(.42,evQ*clamp(Math.sqrt(16/m),.6,.93));evB=0;} else if(m<18&&++evB>7&&evQ<evMax*.9){evQ=Math.min(evMax*.9,evQ*1.1);evB=0;} evS=evN=0; } } else evS=evN=0; if(bouge)evT=ts; const f=ts-evT<180?evQ:evNet; if(f!==RELIEF.fin){RELIEF.fin=f;if(evF)evF.ch=true;} RELIEF.eco=f<.8; }
+  if(qK){ const bouge=anim||pts.size>0; if(bouge&&wasBusy&&raw<3000){ evD.push(raw); evS+=raw; if(evD.length>=15||evS>900){ const m=evD.sort((a,b)=>a-b)[evD.length>>1]; // médiane : un à-coup isolé ne compte pas
+      const D=dpr*q,b1=Math.min(.62,1.5/D),b2=Math.min(.8,2/D); if(m>(evQ>b2?21:36)&&evQ>b1){evMax=evQ;evQ=Math.max(m>36?b1:b2,evQ*clamp(Math.sqrt(16/m),.7,.93));evB=0;} else if(m<18.5&&evQ<evNet&&++evB>(evQ<evMax*.9?3:20)){evQ=Math.min(evNet,evQ*1.1);evB=0;} evS=0;evD=[]; } } else if(evS){evS=0;evD=[];} if(bouge)evT=ts; const f=ts-evT<180?evQ:evNet; if(f!==RELIEF.fin){RELIEF.fin=f;if(evF)evF.ch=true;} RELIEF.eco=f<.8; }
   wasBusy=anim||pts.size>0;
   if(!lieu){ if(anim||pts.size||!$('gate').hidden&&!calm)calmeT=ts; const v=!$('gate').hidden?Math.min(1,Math.sqrt(8e5/(cv.width*cv.height)))*accQ:ts-calmeT<160?fin:1; if(v!==mq){mq=v;dirty=true;} }
   if(!$('gate').hidden){ // la Terre tourne derrière l'accueil : finesse réglée sur la vitesse de l'appareil, 60 images par seconde au plus, mouvement lissé

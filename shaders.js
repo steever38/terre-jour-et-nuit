@@ -163,4 +163,6 @@ const FS_LINE = `#version 300 es
 precision mediump float; in float v; out vec4 o;
 void main(){ if(v<0.) discard; o=vec4(vec3(.8,.82,.86)*.34*smoothstep(0.,.1,v),1.); }`;
 const FS_COPY = `#version 300 es
-precision highp float; uniform sampler2D t; uniform vec2 k,m; out vec4 o; void main(){ o=vec4(textureLod(t,min(gl_FragCoord.xy*k,m),0.).rgb,1.); }`;
+precision highp float; uniform sampler2D t; uniform vec2 k,m; uniform float s; out vec4 o;
+// s > 0 : image agrandie, contours raffermis sans dépasser les couleurs voisines
+void main(){ vec2 p=min(gl_FragCoord.xy*k,m); vec3 c=textureLod(t,p,0.).rgb; if(s>0.){ vec2 d=1./vec2(textureSize(t,0)); vec3 a=textureLod(t,min(p+vec2(d.x,0.),m),0.).rgb,b=textureLod(t,p-vec2(d.x,0.),0.).rgb,e=textureLod(t,min(p+vec2(0.,d.y),m),0.).rgb,f=textureLod(t,p-vec2(0.,d.y),0.).rgb; c=clamp(c+(c-(a+b+e+f)*.25)*s,min(c,min(min(a,b),min(e,f))),max(c,max(max(a,b),max(e,f)))); } o=vec4(c,1.); }`;

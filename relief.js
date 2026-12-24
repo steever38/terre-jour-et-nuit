@@ -13,17 +13,14 @@ void main(){ int n=ng; ivec2 i=ivec2(gl_VertexID%n,gl_VertexID/n); if(nt>0){ int
   const SKY=`uniform float nuit; vec3 sky(vec3 d){ float z=max(d.z,0.); vec3 c=mix(vec3(.50,.60,.74),vec3(.055,.15,.40),pow(clamp(z*1.35+.02,0.,1.),.55)); float s=max(dot(d,L),0.); return mix(c+vec3(1.,.72,.42)*(pow(s,6.)*.10+pow(s,60.)*.25),mix(vec3(.075,.062,.075),vec3(.008,.013,.032),pow(clamp(z*1.6+.02,0.,1.),.5)),nuit); }
 vec3 ton(vec3 k){ k*=.86; k=(k*(2.51*k+.03))/(k*(2.43*k+.59)+.14); return pow(clamp(k,0.,1.),vec3(1./2.2)); }`;
   const MAT=`precision highp sampler2DArray; uniform sampler2DArray mA,mB;
-float hs(ivec3 i){ uint q=uint(i.x*1597334677)^uint(i.y*-1052720019)^uint(i.z*-480486093); q=(q^(q>>15))*1597334677u; return float(q>>8)/16777216.; }
-// bruit de valeur et sa pente
-vec4 nd(vec3 x){ vec3 f=floor(x),w=x-f; ivec3 i=ivec3(f); vec3 u=w*w*w*(w*(w*6.-15.)+10.),du=30.*w*w*(w*(w-2.)+1.);
-  float a=hs(i),b=hs(i+ivec3(1,0,0)),c0=hs(i+ivec3(0,1,0)),d=hs(i+ivec3(1,1,0)),e0=hs(i+ivec3(0,0,1)),f0=hs(i+ivec3(1,0,1)),g=hs(i+ivec3(0,1,1)),h=hs(i+ivec3(1,1,1));
-  float k1=b-a,k2=c0-a,k3=e0-a,k4=a-b-c0+d,k5=a-c0-e0+g,k6=a-b-e0+f0,k7=-a+b+c0-d+e0-f0-g+h;
-  return vec4(du*(vec3(k1,k2,k3)+u.yzx*vec3(k4,k5,k6)+u.zxy*vec3(k6,k4,k5)+k7*u.yzx*u.zxy),a+k1*u.x+k2*u.y+k3*u.z+k4*u.x*u.y+k5*u.y*u.z+k6*u.z*u.x+k7*u.x*u.y*u.z); }
+uniform mediump sampler3D N3;
+// bruit de valeur et sa pente, lus dans le cube préparé
+vec4 nd(vec3 x){ vec4 t=textureLod(N3,x/24.,0.); return vec4(t.xyz*4.-2.,t.w); }
 // matières photographiées (Poly Haven) : 0 neige, 1 roche fissurée, 2 strates, 3 éboulis, 4 prairie, 5 forêt ; aux = écart à la teinte moyenne, bn = pente et hauteur
-void prend(vec2 u,vec2 gx,vec2 gy,float i,out vec3 al,out vec3 bn){ vec3 q=textureGrad(mA,vec3(u,i),gx,gy).rgb*2.; al=q*q; q=textureGrad(mB,vec3(u,i),gx,gy).rgb; bn=vec3(q.xy*2.-1.,q.z); }
+void prend(vec2 u,float n,float i,out vec3 al,out vec3 bn){ vec3 q=textureLod(mA,vec3(u,i),n).rgb*2.; al=q*q; q=textureLod(mB,vec3(u,i),n-1.).rgb; bn=vec3(q.xy*2.-1.,q.z); }
 // sol : projeté du dessus ; paroi : projetée de face, sur les deux côtés
-void matiere(vec3 X,vec3 GX,vec3 GY,vec3 N,float k,float i,out vec3 al,out vec3 dn,out float h){ vec3 b; if(i<.5||i>2.5){ float an=k*1.7+i; mat2 R=mat2(cos(an),sin(an),-sin(an),cos(an)); prend(R*X.xy*k,R*GX.xy*k,R*GY.xy*k,i,al,b); dn=vec3(b.xy*R,0.); h=b.z; }
-  else { vec2 w=abs(N.xy)+1e-3; w*=w; w*=w; w/=w.x+w.y; w=max(w-.22,0.); w/=w.x+w.y; vec3 a2,b2; al=vec3(0.);dn=vec3(0.);h=0.; if(w.x>0.){prend(X.yz*k,GX.yz*k,GY.yz*k,i,a2,b2);al+=a2*w.x;dn+=vec3(0.,b2.xy)*w.x;h+=b2.z*w.x;} if(w.y>0.){prend(X.xz*k+.37,GX.xz*k,GY.xz*k,i,a2,b2);al+=a2*w.y;dn+=vec3(b2.x,0.,b2.y)*w.y;h+=b2.z*w.y;} } }`;
+void matiere(vec3 X,vec3 GX,vec3 GY,vec3 N,float k,float i,out vec3 al,out vec3 dn,out float h){ vec3 b; float n=log2(max(dot(GX,GX),dot(GY,GY))*k*k)*.5+9.7; if(i<.5||i>2.5){ float an=k*1.7+i; mat2 R=mat2(cos(an),sin(an),-sin(an),cos(an)); prend(R*X.xy*k,n,i,al,b); dn=vec3(b.xy*R,0.); h=b.z; }
+  else { vec2 w=abs(N.xy)+1e-3; w*=w; w*=w; w/=w.x+w.y; w=max(w-.22,0.); w/=w.x+w.y; vec3 a2,b2; al=vec3(0.);dn=vec3(0.);h=0.; if(w.x>0.){prend(X.yz*k,n,i,a2,b2);al+=a2*w.x;dn+=vec3(0.,b2.xy)*w.x;h+=b2.z*w.x;} if(w.y>0.){prend(X.xz*k+.37,n,i,a2,b2);al+=a2*w.y;dn+=vec3(b2.x,0.,b2.y)*w.y;h+=b2.z*w.y;} } }`;
   const FS=`#version 300 es
 precision highp float; in vec3 p; in vec2 uv,nu; out vec4 o; uniform sampler2D c,n,k; uniform vec4 Q; uniform vec3 e,L; uniform vec4 C; uniform float far,px,zf,mt,fal,oc,nv; uniform vec3 ec,rc;
 ${SKY}
@@ -79,7 +76,7 @@ void main(){ o=vec4(ton(sky(normalize(F+X*q.x+Y*q.y))),1.); }`;
   // enveloppe lissée du relief : la caméra s'y règle sans à-coups quand on tourne
   const Q=96; const env=(x,y)=>{ const u=Math.min(Q-1.001,Math.max(0,(x/SX+.5)*(Q-1))),v=Math.min(Q-1.001,Math.max(0,(.5-y/SY)*(Q-1))),i=u|0,j=v|0,f=u-i,g=v-j,k=j*Q+i; return (EN[k]*(1-f)+EN[k+1]*f)*(1-g)+(EN[k+Q]*(1-f)+EN[k+Q+1]*f)*g; };
   async function lisse(H){ let a=new Float32Array(Q*Q); for(let j=0;j<G;j++){if(DOUX.du())await DOUX.suite();for(let i=0;i<G;i++){const k=Math.round(j*(Q-1)/(G-1))*Q+Math.round(i*(Q-1)/(G-1));a[k]=Math.max(a[k],H[j*G+i]);}} for(let n=0;n<4;n++){const b=a.slice();for(let j=1;j<Q-1;j++)for(let i=1;i<Q-1;i++){const k=j*Q+i;b[k]=(4*a[k]+2*(a[k-1]+a[k+1]+a[k-Q]+a[k+Q])+a[k-Q-1]+a[k-Q+1]+a[k+Q-1]+a[k+Q+1])/16;}a=b;} return a; }
-  const img=DOUX.img; let PP=null; const chauffe=()=>PP||(PP=(async()=>{ const p=await DOUX.prog(gl,VS,FS);K=await DOUX.prog(gl,VK,FK);PC=await DOUX.prog(gl,VC,FC);P=p; })().catch(e=>{PP=null;throw e;}));
+  const img=DOUX.img; let PP=null; const chauffe=()=>PP||(PP=(async()=>{ await DOUX.bruit(gl); const p=await DOUX.prog(gl,VS,FS);K=await DOUX.prog(gl,VK,FK);PC=await DOUX.prog(gl,VC,FC);P=p; })().catch(e=>{PP=null;throw e;}));
   const LX={}; let ordre=[],DA=null;
   function poser(k){ const o=LX[k]; D=o.d;[LA,LO,CO,PK,LG]=[D.LA,D.LO,D.CO,D.PK,o.LG];[SX,SY]=D.S;H=o.H;EN=o.EN;tH=o.tH;tC=o.tC;tK=o.tK;tN=o.tN;ok=o.ok;ST=o.ST||null;VI=o.VI||null;DA=o.DA;sc=D.r/11.5; for(const n in FA)delete FA[n]; hit=[]; }
   function use(k){ if(D&&D.k===k){ok=!!(LX[k]&&LX[k].ok);return ok;} if(!LX[k]||!LX[k].ok)return false; poser(k); ofs=0; ordre=ordre.filter(x=>x!==k).concat(k); return true; }
