@@ -1,0 +1,92 @@
+{
+ "id": "./",
+ "name": "Terre jour et nuit",
+ "short_name": "Terre",
+ "description": "La Terre en 3D et en direct : jour et nuit, satellites, planètes, lieux en 3D et continents d’autrefois.",
+ "lang": "fr",
+ "dir": "ltr",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#05070c",
+ "theme_color": "#05070c",
+ "categories": [
+  "education",
+  "travel",
+  "weather"
+ ],
+ "icons": [
+  {
+   "src": "i/192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "i/512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "i/m512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ],
+ "screenshots": [
+  {
+   "src": "i/e1.jpg",
+   "sizes": "720x1280",
+   "type": "image/jpeg",
+   "form_factor": "narrow",
+   "label": "Le globe en direct"
+  },
+  {
+   "src": "i/e2.jpg",
+   "sizes": "720x1280",
+   "type": "image/jpeg",
+   "form_factor": "narrow",
+   "label": "La Pangée"
+  },
+  {
+   "src": "i/e3.jpg",
+   "sizes": "720x1280",
+   "type": "image/jpeg",
+   "form_factor": "narrow",
+   "label": "Paris en 3D"
+  }
+ ],
+ "shortcuts": [
+  {
+   "name": "La Terre ancienne",
+   "url": "./#v=ancien&a=250",
+   "icons": [
+    {
+     "src": "i/192.png",
+     "sizes": "192x192"
+    }
+   ]
+  },
+  {
+   "name": "Tour Eiffel en 3D",
+   "url": "./#v=lieu&k=te",
+   "icons": [
+    {
+     "src": "i/192.png",
+     "sizes": "192x192"
+    }
+   ]
+  },
+  {
+   "name": "Planètes",
+   "url": "./#v=planetes",
+   "icons": [
+    {
+     "src": "i/192.png",
+     "sizes": "192x192"
+    }
+   ]
+  }
+ ]
+}
