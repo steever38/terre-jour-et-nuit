@@ -1,0 +1,16 @@
+{"s":[
+{"n":"Ahyi","p":"États-Unis","la":20.437,"lo":145.03,"e":0,"nv":0,"f":["Vapeur et gaz"],"c":"Y","h":0},
+{"n":"Sakurajima","p":"Japon","la":31.5772,"lo":130.6589,"e":0,"nv":0,"f":[],"c":"","h":0},
+{"n":"Great Sitkin","p":"États-Unis","la":52.076,"lo":-176.13,"e":0,"nv":0,"f":["Coulées ou fontaines de lave","Vapeur et gaz","Secousses"],"c":"O","h":0},
+{"n":"Ibu","p":"Indonésie","la":1.4941,"lo":127.6324,"e":0,"nv":0,"f":["Panaches de cendres","Lueurs visibles au sommet","Secousses"],"c":"","h":600},
+{"n":"Iwo Jima","p":"Japon","la":24.7503,"lo":141.2892,"e":0,"nv":0,"f":["Vapeur et gaz"],"c":"","h":0},
+{"n":"Karangetang","p":"Indonésie","la":2.781,"lo":125.407,"e":0,"nv":0,"f":["Coulées ou fontaines de lave","Panaches de cendres","Avalanches de roches brûlantes"],"c":"","h":1000},
+{"n":"Kilauea","p":"États-Unis","la":19.421,"lo":-155.287,"e":0,"nv":0,"f":["Coulées ou fontaines de lave","Lueurs visibles au sommet"],"c":"Y","h":0},
+{"n":"Lewotolok","p":"Indonésie","la":-8.274,"lo":123.508,"e":0,"nv":0,"f":["Panaches de cendres","Lueurs visibles au sommet","Vapeur et gaz"],"c":"","h":200},
+{"n":"Marapi","p":"Indonésie","la":-0.38,"lo":100.474,"e":0,"nv":0,"f":[],"c":"","h":100},
+{"n":"Merapi","p":"Indonésie","la":-7.54,"lo":110.446,"e":0,"nv":0,"f":["Nuées ardentes","Avalanches de roches brûlantes","Secousses"],"c":"","h":0},
+{"n":"Sabancaya","p":"Pérou","la":-15.787,"lo":-71.857,"e":0,"nv":0,"f":["Vapeur et gaz","Secousses"],"c":"","h":500},
+{"n":"Semeru","p":"Indonésie","la":-8.108,"lo":112.922,"e":0,"nv":0,"f":["Panaches de cendres","Coulées de boue","Secousses"],"c":"","h":1500},
+{"n":"Sheveluch","p":"Russie","la":56.653,"lo":161.36,"e":0,"nv":0,"f":["Coulées ou fontaines de lave","Panaches de cendres","Explosions"],"c":"O","h":0},
+{"n":"Suwanosejima","p":"Japon","la":29.638,"lo":129.714,"e":0,"nv":0,"f":["Panaches de cendres","Lueurs visibles au sommet"],"c":"","h":800}
+]}
